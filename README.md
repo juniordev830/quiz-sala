@@ -1,5 +1,7 @@
 # Quiz Sala
 
+**Navegação** · [Implementado na primeira versão](#implementado-na-primeira-versão) · [Como executar](#como-executar) · [Testes](#testes) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+
 Competição de perguntas por equipes em uma sala compartilhada.
 
 ## Implementado na primeira versão
@@ -99,3 +101,9 @@ O estado permanece em memória: reiniciar o processo encerra a competição.
 Não há autenticação, cronômetro persistente, banco de dados ou comunicação
 via WebSocket. Esses itens exigem implementação própria e não são anunciados
 como recursos já entregues.
+
+## Código e roteiro de estudo
+
+Por que operações da mesma rodada devem ser coordenadas pelo processo que detém o estado? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
+
+Mantido por [João Junior](https://github.com/juniordev830).
