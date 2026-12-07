@@ -6,6 +6,8 @@ Competição de perguntas por equipes em uma sala compartilhada.
 
 ## Implementado na primeira versão
 
+A sala original remove espaços no início e no fim do nome da equipe antes de registrar a resposta e exibir o placar.
+
 **Elixir — núcleo executável de domínio.** Processo GenServer de sala de quiz, com placar serializado, validação de perguntas e uma resposta por equipe e pergunta. Inclui demonstração local e testes ExUnit.
 
 ## Como executar
