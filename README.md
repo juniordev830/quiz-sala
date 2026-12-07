@@ -24,7 +24,7 @@ elixir main.exs --demo
 elixir main.exs --self-test
 ```
 
-Os testes cobrem invariantes e entradas inválidas. A preparação local não dispõe deste runtime; o workflow em `.github/workflows/ci.yml` executa a validação no GitHub Actions. O resultado de cada execução está na aba Actions, associado ao commit.
+Os testes cobrem invariantes e entradas inválidas. O workflow em `.github/workflows/ci.yml` também executa a validação no GitHub Actions, com resultados na aba Actions associados ao commit.
 
 ## Organização e limites
 
@@ -79,6 +79,12 @@ IO.inspect(QuizTournament.leaderboard(pid))
 IO.puts(QuizTournament.export_csv(pid))
 '
 ```
+
+Para organizar a próxima rodada, `QuizTournament.remaining_question_ids(pid)`
+lista em ordem crescente os IDs ainda disponíveis. Perguntas já selecionadas
+saem da lista assim que a rodada começa, mesmo se ela for pausada. A consulta
+não modifica o torneio nem retorna gabaritos. `QuizTournament.question_ids(pid)`
+continua mostrando todo o banco.
 
 As pontuações usam o valor da pergunta e bônus de sequência de até 6 pontos
 por resposta correta. Erros zeram a sequência; questões não respondidas não
