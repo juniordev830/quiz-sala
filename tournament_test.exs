@@ -19,6 +19,25 @@ defmodule QuizTournamentTest do
     pid
   end
 
+  test "lists only the unused question IDs in sorted order" do
+    pid = room(%{9 => 2, 3 => 1, 5 => 4}) |> register(["Azul"])
+    assert QuizTournament.remaining_question_ids(pid) == [3, 5, 9]
+
+    assert {:ok, 1} = QuizTournament.start_round(pid, [5, 9])
+    assert :ok = QuizTournament.pause(pid)
+    assert QuizTournament.question_ids(pid) == [3, 5, 9]
+    assert QuizTournament.remaining_question_ids(pid) == [3]
+
+    assert :ok = QuizTournament.resume(pid)
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    assert QuizTournament.remaining_question_ids(pid) == [3]
+
+    assert {:error, :question_already_used} = QuizTournament.start_round(pid, [3, 5])
+    assert QuizTournament.remaining_question_ids(pid) == [3]
+    assert {:ok, 2} = QuizTournament.start_round(pid, [3])
+    assert QuizTournament.remaining_question_ids(pid) == []
+  end
+
   describe "question bank validation" do
     test "requires a nonempty question map" do
       assert {:error, :empty_bank} = QuizTournament.normalize_bank(%{})

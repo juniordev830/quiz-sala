@@ -37,6 +37,9 @@ defmodule QuizTournament do
   def export_answers_csv(pid), do: GenServer.call(pid, :export_answers_csv)
   def question_ids(pid), do: GenServer.call(pid, :question_ids)
 
+  @doc "Lists, in ascending order, IDs not selected for any current or past round."
+  def remaining_question_ids(pid), do: GenServer.call(pid, :remaining_question_ids)
+
   @impl true
   def init({bank, max_teams}) do
     {:ok,
@@ -281,6 +284,14 @@ defmodule QuizTournament do
 
   def handle_call(:question_ids, _from, state) do
     {:reply, state.bank |> Map.keys() |> Enum.sort(), state}
+  end
+
+  def handle_call(:remaining_question_ids, _from, state) do
+    ids = state.bank |> Map.keys()
+      |> Enum.reject(&MapSet.member?(state.used_questions, &1))
+      |> Enum.sort()
+
+    {:reply, ids, state}
   end
 
   def handle_call({:team_report, raw}, _from, state) do
