@@ -33,15 +33,20 @@ defmodule QuizRoom do
     end
   end
   def handle_call({:answer, team, question, choice}, _from, state) do
-    key = {team, question}
+    name =
+      if is_binary(team) and byte_size(team) in 1..80 and String.valid?(team),
+        do: String.trim(team),
+        else: ""
+
+    key = {name, question}
     cond do
-      not is_binary(team) or byte_size(team) not in 1..80 or not String.valid?(team) or String.trim(team) == "" or not is_integer(choice) or choice not in 1..4 -> {:reply, {:error, :invalid_answer}, state}
+      name == "" or not is_integer(choice) or choice not in 1..4 -> {:reply, {:error, :invalid_answer}, state}
       not Map.has_key?(state.answers, question) -> {:reply, {:error, :unknown_question}, state}
       MapSet.member?(state.seen, key) -> {:reply, {:error, :already_answered}, state}
-      not Map.has_key?(state.scores, team) and map_size(state.scores) >= 100 -> {:reply, {:error, :room_full}, state}
+      not Map.has_key?(state.scores, name) and map_size(state.scores) >= 100 -> {:reply, {:error, :room_full}, state}
       true ->
         points = if state.answers[question] == choice, do: 10, else: 0
-        next = %{state | seen: MapSet.put(state.seen, key), scores: Map.update(state.scores, team, points, &(&1 + points))}
+        next = %{state | seen: MapSet.put(state.seen, key), scores: Map.update(state.scores, name, points, &(&1 + points))}
         {:reply, {:ok, points}, next}
     end
   end
@@ -55,6 +60,13 @@ if System.argv() == ["--self-test"] do
       assert QuizRoom.answer(pid, "Azul", 1, 2) == {:ok, 10}
       assert QuizRoom.answer(pid, "Azul", 1, 2) == {:error, :already_answered}
       assert QuizRoom.scoreboard(pid) == %{"Azul" => 10}
+    end
+    test "stores and displays the canonical team name" do
+      {:ok, pid} = QuizRoom.start_link(%{1 => 2})
+      assert QuizRoom.answer(pid, "  Equipe Azul  ", 1, 2) == {:ok, 10}
+      assert QuizRoom.scoreboard(pid) == %{"Equipe Azul" => 10}
+      assert QuizRoom.leaderboard(pid) == {:ok, [{"Equipe Azul", 10}]}
+      assert QuizRoom.status(pid).teams == 1
     end
     test "invalid UTF-8 team names leave the scoreboard unchanged" do
       {:ok, pid} = QuizRoom.start_link(%{1 => 2})
