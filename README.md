@@ -86,6 +86,12 @@ saem da lista assim que a rodada começa, mesmo se ela for pausada. A consulta
 não modifica o torneio nem retorna gabaritos. `QuizTournament.question_ids(pid)`
 continua mostrando todo o banco.
 
+Para acompanhar a rodada aberta ou pausada, use
+`QuizTournament.round_progress(pid)`. O retorno informa a quantidade de
+perguntas e, por equipe, quantas respostas foram registradas e quantas faltam.
+A consulta não mostra escolhas, gabaritos ou pontos. Sem rodada ativa,
+retorna `{:error, :no_active_round}`. Veja os [critérios](docs/SPEC-PROGRESSO-DA-RODADA.md).
+
 As pontuações usam o valor da pergunta e bônus de sequência de até 6 pontos
 por resposta correta. Erros zeram a sequência; questões não respondidas não
 são contabilizadas como erros. O relatório por categoria e o histórico de rodadas

@@ -38,6 +38,36 @@ defmodule QuizTournamentTest do
     assert QuizTournament.remaining_question_ids(pid) == []
   end
 
+  test "shows active round progress without choices, scores, or side effects" do
+    pid = room() |> register(["Verde", "Azul", "Cinza"])
+    assert {:error, :no_active_round} = QuizTournament.round_progress(pid)
+    assert {:ok, 1} = QuizTournament.start_round(pid, [3, 1])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Verde", 3, 1)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Azul", 1, 2)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Azul", 3, 4)
+    assert {:error, :already_answered} = QuizTournament.submit(pid, "Verde", 3, 2)
+
+    expected = %{
+      number: 1, paused: false, question_count: 2,
+      teams: [
+        %{name: "Azul", submitted: 2, remaining: 0},
+        %{name: "Cinza", submitted: 0, remaining: 2},
+        %{name: "Verde", submitted: 1, remaining: 1}
+      ]
+    }
+    status = QuizTournament.status(pid)
+    assert QuizTournament.round_progress(pid) == {:ok, expected}
+    assert QuizTournament.status(pid) == status
+    assert QuizTournament.history(pid) == []
+    assert Enum.all?(QuizTournament.leaderboard(pid), &(&1.points == 0))
+
+    assert :ok = QuizTournament.pause(pid)
+    assert QuizTournament.round_progress(pid) == {:ok, %{expected | paused: true}}
+    assert :ok = QuizTournament.resume(pid)
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    assert {:error, :no_active_round} = QuizTournament.round_progress(pid)
+  end
+
   describe "question bank validation" do
     test "requires a nonempty question map" do
       assert {:error, :empty_bank} = QuizTournament.normalize_bank(%{})

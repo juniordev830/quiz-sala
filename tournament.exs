@@ -30,6 +30,10 @@ defmodule QuizTournament do
   def close_round(pid), do: GenServer.call(pid, :close_round)
   def leaderboard(pid), do: GenServer.call(pid, :leaderboard)
   def status(pid), do: GenServer.call(pid, :status)
+
+  @doc "Returns round submission counts, without exposing any answers or scores."
+  def round_progress(pid), do: GenServer.call(pid, :round_progress)
+
   def history(pid), do: GenServer.call(pid, :history)
   def category_stats(pid), do: GenServer.call(pid, :category_stats)
   def team_report(pid, name), do: GenServer.call(pid, {:team_report, name})
@@ -276,6 +280,32 @@ defmodule QuizTournament do
       paused: if(state.current, do: state.current.paused, else: false),
       submissions: if(state.current, do: map_size(state.current.answers), else: 0)}
     {:reply, status, state}
+  end
+
+  def handle_call(:round_progress, _from, %{current: nil} = state) do
+    {:reply, {:error, :no_active_round}, state}
+  end
+
+  def handle_call(:round_progress, _from, state) do
+    round = state.current
+    question_count = length(round.ids)
+
+    submitted_by_team =
+      Enum.reduce(round.answers, %{}, fn {{name, _id}, _choice}, counts ->
+        Map.update(counts, name, 1, &(&1 + 1))
+      end)
+
+    teams =
+      state.teams
+      |> Map.keys()
+      |> Enum.sort()
+      |> Enum.map(fn name ->
+        submitted = Map.get(submitted_by_team, name, 0)
+        %{name: name, submitted: submitted, remaining: question_count - submitted}
+      end)
+
+    progress = %{number: round.number, paused: round.paused, question_count: question_count, teams: teams}
+    {:reply, {:ok, progress}, state}
   end
 
   def handle_call(:history, _from, state) do
