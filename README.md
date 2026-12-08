@@ -92,6 +92,12 @@ perguntas e, por equipe, quantas respostas foram registradas e quantas faltam.
 A consulta não mostra escolhas, gabaritos ou pontos. Sem rodada ativa,
 retorna `{:error, :no_active_round}`. Veja os [critérios](docs/SPEC-PROGRESSO-DA-RODADA.md).
 
+Para fechar a rodada que você conferiu, passe seu número:
+`QuizTournament.close_round(pid, numero_esperado)`. Se o pedido chegar
+depois que outra rodada começou, retorna `{:error, :round_mismatch}` sem
+fechar nem apurar a rodada atual. A função antiga sem o número permanece
+disponível. Veja os [critérios](docs/SPEC-FECHAMENTO-CONDICIONAL.md).
+
 As pontuações usam o valor da pergunta e bônus de sequência de até 6 pontos
 por resposta correta. Erros zeram a sequência; questões não respondidas não
 são contabilizadas como erros. O relatório por categoria e o histórico de rodadas

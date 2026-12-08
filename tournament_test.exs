@@ -68,6 +68,36 @@ defmodule QuizTournamentTest do
     assert {:error, :no_active_round} = QuizTournament.round_progress(pid)
   end
 
+  test "a delayed request cannot close or score the next round" do
+    pid = room() |> register(["EquipeFicticia"])
+    assert {:ok, 1} = QuizTournament.start_round(pid, [1])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "EquipeFicticia", 1, 2)
+    assert {:ok, %{number: 1}} = QuizTournament.close_round(pid, 1)
+    assert {:error, :no_active_round} = QuizTournament.close_round(pid, 1)
+
+    assert {:ok, 2} = QuizTournament.start_round(pid, [2])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "EquipeFicticia", 2, 1)
+    before = {
+      QuizTournament.round_progress(pid), QuizTournament.status(pid),
+      QuizTournament.leaderboard(pid), QuizTournament.history(pid)
+    }
+
+    assert {:error, :round_mismatch} = QuizTournament.close_round(pid, 1)
+    assert {:error, :invalid_round_number} = QuizTournament.close_round(pid, 0)
+    assert {:error, :invalid_round_number} = QuizTournament.close_round(pid, "2")
+    assert before == {
+      QuizTournament.round_progress(pid), QuizTournament.status(pid),
+      QuizTournament.leaderboard(pid), QuizTournament.history(pid)
+    }
+
+    assert :ok = QuizTournament.pause(pid)
+    assert {:ok, %{number: 2, submissions: 1}} = QuizTournament.close_round(pid, 2)
+    assert Enum.map(QuizTournament.history(pid), & &1.number) == [1, 2]
+    assert [%{answered: 2}] = QuizTournament.leaderboard(pid)
+    assert {:ok, 3} = QuizTournament.start_round(pid, [3])
+    assert {:ok, %{number: 3}} = QuizTournament.close_round(pid)
+  end
+
   describe "question bank validation" do
     test "requires a nonempty question map" do
       assert {:error, :empty_bank} = QuizTournament.normalize_bank(%{})
