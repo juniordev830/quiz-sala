@@ -358,6 +358,64 @@ defmodule QuizTournamentTest do
       assert hd(second.details).choice == nil
     end
 
+    test "scores in question order and preserves all exported rows" do
+      bank = %{
+        1 => %{correct: 2, points: 20, category: "Letras"},
+        2 => %{correct: 1, points: 30, category: "Formas"},
+        3 => %{correct: 4, points: 10, category: "Cores"}
+      }
+      pid = room(bank) |> register(["Verde", "Cinza", "Azul"]) |> play([3, 1, 2])
+      for {team, id, choice} <- [
+        {"Verde", 2, 1}, {"Azul", 1, 2}, {"Verde", 1, 3},
+        {"Azul", 3, 4}, {"Verde", 3, 4}
+      ] do
+        assert {:ok, :recorded} = QuizTournament.submit(pid, team, id, choice)
+      end
+
+      assert {:ok, round} = QuizTournament.close_round(pid)
+      assert round.questions == [3, 1, 2]
+      assert round.submissions == 5
+      expected = [
+        {"Azul", 3, 4, true, 10, "Cores"},
+        {"Azul", 1, 2, true, 22, "Letras"},
+        {"Azul", 2, nil, false, 0, "Formas"},
+        {"Cinza", 3, nil, false, 0, "Cores"},
+        {"Cinza", 1, nil, false, 0, "Letras"},
+        {"Cinza", 2, nil, false, 0, "Formas"},
+        {"Verde", 3, 4, true, 10, "Cores"},
+        {"Verde", 1, 3, false, 0, "Letras"},
+        {"Verde", 2, 1, true, 30, "Formas"}
+      ]
+      assert round.details == Enum.map(expected, fn {team, id, choice, correct, points, category} ->
+        %{team: team, question: id, choice: choice, correct: correct, points: points,
+          category: category}
+      end)
+      assert QuizTournament.history(pid) == [round]
+      assert QuizTournament.leaderboard(pid) == [
+        %{rank: 1, name: "Verde", points: 40, correct: 2, answered: 3, best_streak: 1},
+        %{rank: 2, name: "Azul", points: 32, correct: 2, answered: 2, best_streak: 2},
+        %{rank: 3, name: "Cinza", points: 0, correct: 0, answered: 0, best_streak: 0}
+      ]
+      assert QuizTournament.export_csv(pid) == """
+      team,points,correct,wrong,answered,best_streak,rounds
+      Verde,40,2,1,3,1,1
+      Azul,32,2,0,2,2,1
+      Cinza,0,0,0,0,0,1
+      """
+      assert QuizTournament.export_answers_csv(pid) == """
+      round,team,question,choice,correct,points,category
+      1,Azul,3,4,true,10,Cores
+      1,Azul,1,2,true,22,Letras
+      1,Azul,2,,false,0,Formas
+      1,Cinza,3,,false,0,Cores
+      1,Cinza,1,,false,0,Letras
+      1,Cinza,2,,false,0,Formas
+      1,Verde,3,4,true,10,Cores
+      1,Verde,1,3,false,0,Letras
+      1,Verde,2,1,true,30,Formas
+      """
+    end
+
     test "unknown team reports return an error" do
       pid = room()
       assert {:error, :unknown_team} = QuizTournament.team_report(pid, "Missing")

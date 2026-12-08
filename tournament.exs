@@ -388,9 +388,11 @@ defmodule QuizTournament do
     end
   end
   defp score_round(teams, bank, round) do
-    Enum.reduce(Enum.sort(Map.keys(teams)), {teams, []}, fn name, {acc, details} ->
+    names = Enum.sort(Map.keys(teams))
+    {scored, reversed_details} = Enum.reduce(names, {teams, []}, fn name, {acc, details} ->
       original = Map.fetch!(acc, name)
-      {team, rows} = Enum.reduce(round.ids, {original, []}, fn id, {team, rows} ->
+      # Prepend to the shared accumulator and restore the full order just once.
+      {team, rows} = Enum.reduce(round.ids, {original, details}, fn id, {team, rows} ->
         question = Map.fetch!(bank, id)
 
         case Map.fetch(round.answers, {name, id}) do
@@ -419,8 +421,10 @@ defmodule QuizTournament do
         end
       end)
       team = %{team | rounds: team.rounds + 1}
-      {Map.put(acc, name, team), details ++ Enum.reverse(rows)}
+      {Map.put(acc, name, team), rows}
     end)
+
+    {scored, Enum.reverse(reversed_details)}
   end
 
 
