@@ -34,13 +34,13 @@ defmodule QuizRoom do
   end
   def handle_call({:answer, team, question, choice}, _from, state) do
     name =
-      if is_binary(team) and byte_size(team) in 1..80 and String.valid?(team),
+      if is_binary(team) and String.valid?(team),
         do: String.trim(team),
         else: ""
 
     key = {name, question}
     cond do
-      name == "" or not is_integer(choice) or choice not in 1..4 -> {:reply, {:error, :invalid_answer}, state}
+      byte_size(name) not in 1..80 or not is_integer(choice) or choice not in 1..4 -> {:reply, {:error, :invalid_answer}, state}
       not Map.has_key?(state.answers, question) -> {:reply, {:error, :unknown_question}, state}
       MapSet.member?(state.seen, key) -> {:reply, {:error, :already_answered}, state}
       not Map.has_key?(state.scores, name) and map_size(state.scores) >= 100 -> {:reply, {:error, :room_full}, state}
@@ -67,6 +67,14 @@ if System.argv() == ["--self-test"] do
       assert QuizRoom.scoreboard(pid) == %{"Equipe Azul" => 10}
       assert QuizRoom.leaderboard(pid) == {:ok, [{"Equipe Azul", 10}]}
       assert QuizRoom.status(pid).teams == 1
+    end
+    test "applies the team name limit after trimming whitespace" do
+      {:ok, pid} = QuizRoom.start_link(%{1 => 2})
+      team = String.duplicate("A", 80)
+      assert QuizRoom.answer(pid, " " <> team <> "\t", 1, 2) == {:ok, 10}
+      assert QuizRoom.answer(pid, team, 1, 2) == {:error, :already_answered}
+      assert QuizRoom.answer(pid, team <> "B", 1, 2) == {:error, :invalid_answer}
+      assert QuizRoom.scoreboard(pid) == %{team => 10}
     end
     test "invalid UTF-8 team names leave the scoreboard unchanged" do
       {:ok, pid} = QuizRoom.start_link(%{1 => 2})
