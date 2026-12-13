@@ -479,6 +479,30 @@ defmodule QuizTournamentTest do
       assert String.contains?(csv, "'+SUM(A1)")
     end
 
+    test "exports only the requested closed round and never an active or paused round" do
+      pid = room() |> register(["A,B"]) |> play([1])
+      assert {:ok, :recorded} = QuizTournament.submit(pid, "A,B", 1, 2)
+      assert {:error, :round_not_closed} = QuizTournament.export_answers_csv(pid, 1)
+      assert {:ok, _} = QuizTournament.close_round(pid)
+      assert {:ok, 2} = QuizTournament.start_round(pid, [2])
+      assert {:ok, _} = QuizTournament.close_round(pid)
+      assert {:ok, 3} = QuizTournament.start_round(pid, [3])
+      assert {:ok, :recorded} = QuizTournament.submit(pid, "A,B", 3, 4)
+      assert :ok = QuizTournament.pause(pid)
+
+      header = "round,team,question,choice,correct,points,category\n"
+      first = "1,\"A,B\",1,2,true,10,Geral\n"
+      second = "2,\"A,B\",2,,false,0,Geral\n"
+      assert {:ok, header <> first} == QuizTournament.export_answers_csv(pid, 1)
+      assert {:ok, header <> second} == QuizTournament.export_answers_csv(pid, 2)
+      assert QuizTournament.export_answers_csv(pid) == header <> first <> second
+      assert {:error, :round_not_closed} = QuizTournament.export_answers_csv(pid, 3)
+      assert {:error, :round_not_closed} = QuizTournament.export_answers_csv(pid, 4)
+      assert {:error, :invalid_round_number} = QuizTournament.export_answers_csv(pid, 0)
+      assert {:error, :invalid_round_number} = QuizTournament.export_answers_csv(pid, "1")
+      assert {:ok, %{number: 3, paused: true}} = QuizTournament.round_progress(pid)
+    end
+
     test "exports each answer and omits hidden correct choice" do
       pid = room() |> register(["A"]) |> play([1])
       assert {:ok, :recorded} = QuizTournament.submit(pid, "A", 1, 2)

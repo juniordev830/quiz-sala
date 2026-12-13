@@ -42,6 +42,10 @@ defmodule QuizTournament do
   def team_report(pid, name), do: GenServer.call(pid, {:team_report, name})
   def export_csv(pid), do: GenServer.call(pid, :export_csv)
   def export_answers_csv(pid), do: GenServer.call(pid, :export_answers_csv)
+
+  @doc "Exports the answer report for a single closed round."
+  def export_answers_csv(pid, round_number),
+    do: GenServer.call(pid, {:export_answers_csv, round_number})
   def question_ids(pid), do: GenServer.call(pid, :question_ids)
 
   @doc "Lists, in ascending order, IDs not selected for any current or past round."
@@ -378,14 +382,29 @@ defmodule QuizTournament do
   end
 
   def handle_call(:export_answers_csv, _from, state) do
-    rows = state.rounds |> Enum.reverse() |> Enum.flat_map(fn round ->
+    {:reply, answers_csv(Enum.reverse(state.rounds)), state}
+  end
+
+  def handle_call({:export_answers_csv, number}, _from, state)
+      when not is_integer(number) or number < 1 do
+    {:reply, {:error, :invalid_round_number}, state}
+  end
+
+  def handle_call({:export_answers_csv, number}, _from, state) do
+    case Enum.find(state.rounds, &(&1.number == number)) do
+      nil -> {:reply, {:error, :round_not_closed}, state}
+      round -> {:reply, {:ok, answers_csv([round])}, state}
+    end
+  end
+
+  defp answers_csv(rounds) do
+    rows = Enum.flat_map(rounds, fn round ->
       Enum.map(round.details, fn row ->
         [round.number, row.team, row.question, row.choice,
          row.correct, row.points, row.category]
       end)
     end)
-    {:reply, csv(["round", "team", "question", "choice", "correct",
-      "points", "category"], rows), state}
+    csv(["round", "team", "question", "choice", "correct", "points", "category"], rows)
   end
 
   defp csv(header, rows) do
