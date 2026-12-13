@@ -103,6 +103,15 @@ por resposta correta. Erros zeram a sequência; questões não respondidas não
 são contabilizadas como erros. O relatório por categoria e o histórico de rodadas
 permitem acompanhar o desempenho de cada equipe.
 
+Para baixar o relatório de respostas de uma só rodada encerrada, use
+`QuizTournament.export_answers_csv(pid, numero_da_rodada)`. A função retorna
+`{:ok, csv}` com o mesmo cabeçalho, escape e formato do relatório geral, mantendo
+em branco a escolha onde não houve resposta. Rodadas abertas, pausadas ou
+inexistentes retornam `{:error, :round_not_closed}`; números que não sejam
+inteiros positivos retornam `{:error, :invalid_round_number}`. As outras rodadas
+não são incluídas e o torneio não muda. Para baixar todo o histórico encerrado,
+use `QuizTournament.export_answers_csv(pid)`, como antes.
+
 ### Testes e CI
 
 ```sh
