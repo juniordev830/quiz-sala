@@ -27,6 +27,12 @@ defmodule QuizTournament do
   def submit(pid, name, id, choice), do: GenServer.call(pid, {:submit, name, id, choice})
   def pause(pid), do: GenServer.call(pid, :pause)
   def resume(pid), do: GenServer.call(pid, :resume)
+  @doc "Pauses only the open round matching the organizer's expected number."
+  def pause(pid, expected_round), do: GenServer.call(pid, {:pause, expected_round})
+
+  @doc "Resumes only the open round matching the organizer's expected number."
+  def resume(pid, expected_round), do: GenServer.call(pid, {:resume, expected_round})
+
   def close_round(pid), do: GenServer.call(pid, :close_round)
 
   @doc "Closes a round only if its number still matches the caller's observation."
@@ -252,7 +258,8 @@ defmodule QuizTournament do
     end
   end
 
-  def handle_call({:close_round, expected_round}, from, state) do
+  def handle_call({action, expected_round}, from, state)
+      when action in [:pause, :resume, :close_round] do
     cond do
       not is_integer(expected_round) or expected_round < 1 ->
         {:reply, {:error, :invalid_round_number}, state}
@@ -264,7 +271,7 @@ defmodule QuizTournament do
         {:reply, {:error, :round_mismatch}, state}
 
       true ->
-        handle_call(:close_round, from, state)
+        handle_call(action, from, state)
     end
   end
 

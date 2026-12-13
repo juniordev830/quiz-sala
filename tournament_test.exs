@@ -98,6 +98,32 @@ defmodule QuizTournamentTest do
     assert {:ok, %{number: 3}} = QuizTournament.close_round(pid)
   end
 
+  test "delayed pause and resume commands leave a different round untouched" do
+    pid = room() |> register(["EquipeFicticia"])
+    assert {:error, :no_active_round} = QuizTournament.pause(pid, 1)
+    assert {:ok, 1} = QuizTournament.start_round(pid, [1])
+    assert :ok = QuizTournament.pause(pid, 1)
+    assert :ok = QuizTournament.resume(pid, 1)
+    assert {:ok, %{number: 1}} = QuizTournament.close_round(pid, 1)
+
+    assert {:ok, 2} = QuizTournament.start_round(pid, [2])
+    before = {QuizTournament.round_progress(pid), QuizTournament.status(pid)}
+    assert {:error, :round_mismatch} = QuizTournament.pause(pid, 1)
+    assert {:error, :invalid_round_number} = QuizTournament.pause(pid, 0)
+    assert before == {QuizTournament.round_progress(pid), QuizTournament.status(pid)}
+
+    assert :ok = QuizTournament.pause(pid, 2)
+    paused = {QuizTournament.round_progress(pid), QuizTournament.status(pid)}
+    assert {:error, :round_mismatch} = QuizTournament.resume(pid, 1)
+    assert {:error, :invalid_round_number} = QuizTournament.resume(pid, "2")
+    assert paused == {QuizTournament.round_progress(pid), QuizTournament.status(pid)}
+    assert {:error, :round_paused} = QuizTournament.submit(pid, "EquipeFicticia", 2, 1)
+
+    assert :ok = QuizTournament.resume(pid, 2)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "EquipeFicticia", 2, 1)
+    assert {:ok, %{number: 2, submissions: 1}} = QuizTournament.close_round(pid, 2)
+  end
+
   describe "question bank validation" do
     test "requires a nonempty question map" do
       assert {:error, :empty_bank} = QuizTournament.normalize_bank(%{})
