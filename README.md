@@ -98,6 +98,12 @@ depois que outra rodada começou, retorna `{:error, :round_mismatch}` sem
 fechar nem apurar a rodada atual. A função antiga sem o número permanece
 disponível. Veja os [critérios](docs/SPEC-FECHAMENTO-CONDICIONAL.md).
 
+Para pausar ou retomar a rodada que você conferiu, use
+`QuizTournament.pause(pid, numero_esperado)` ou
+`QuizTournament.resume(pid, numero_esperado)`. Ambas recusam um número
+inválido, a ausência de rodada ativa ou uma rodada diferente, sem alterar o
+torneio. As funções antigas sem número continuam disponíveis.
+
 As pontuações usam o valor da pergunta e bônus de sequência de até 6 pontos
 por resposta correta. Erros zeram a sequência; questões não respondidas não
 são contabilizadas como erros. O relatório por categoria e o histórico de rodadas
