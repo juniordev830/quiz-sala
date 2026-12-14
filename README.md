@@ -86,6 +86,12 @@ saem da lista assim que a rodada começa, mesmo se ela for pausada. A consulta
 não modifica o torneio nem retorna gabaritos. `QuizTournament.question_ids(pid)`
 continua mostrando todo o banco.
 
+Use `QuizTournament.remaining_question_ids(pid, "História")` para obter só
+os IDs ainda não utilizados de uma categoria exata, na ordem numérica,
+sem acessar o gabarito. A categoria aceita espaços nas pontas e distingue
+maiúsculas e acentos. O retorno é `{:ok, ids}`, inclusive se a lista estiver
+vazia, ou `{:error, :invalid_category}` para um nome inválido.
+
 Para acompanhar a rodada aberta ou pausada, use
 `QuizTournament.round_progress(pid)`. O retorno informa a quantidade de
 perguntas e, por equipe, quantas respostas foram registradas e quantas faltam.
