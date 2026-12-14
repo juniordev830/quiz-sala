@@ -60,6 +60,10 @@ defmodule QuizTournament do
   @doc "Lists, in ascending order, IDs not selected for any current or past round."
   def remaining_question_ids(pid), do: GenServer.call(pid, :remaining_question_ids)
 
+  @doc "Returns sorted unused question IDs for one exact category."
+  def remaining_question_ids(pid, category),
+    do: GenServer.call(pid, {:remaining_question_ids, category})
+
   @impl true
   def init({bank, max_teams}) do
     {:ok,
@@ -104,16 +108,18 @@ defmodule QuizTournament do
       not is_integer(id) or id < 1 -> {:error, :invalid_question_id}
       not is_integer(correct) or correct not in 1..4 -> {:error, :invalid_correct_choice}
       not is_integer(points) or points not in 1..100 -> {:error, :invalid_points}
-      not is_binary(category) -> {:error, :invalid_category}
-      not String.valid?(category) -> {:error, :invalid_category}
-      String.trim(category) == "" -> {:error, :invalid_category}
-      String.length(category) > @max_category_name -> {:error, :invalid_category}
+      not valid_category?(category) -> {:error, :invalid_category}
       true ->
         {:ok, %{correct: correct, points: points, category: String.trim(category)}}
     end
   end
 
   def normalize_question(_, _), do: {:error, :invalid_question}
+
+  defp valid_category?(category) do
+    is_binary(category) and String.valid?(category) and String.trim(category) != "" and
+      String.length(category) <= @max_category_name
+  end
 
   defp validate_max_teams(opts) when is_list(opts) do
     value = Keyword.get(opts, :max_teams, 100)
@@ -365,11 +371,15 @@ defmodule QuizTournament do
   end
 
   def handle_call(:remaining_question_ids, _from, state) do
-    ids = state.bank |> Map.keys()
-      |> Enum.reject(&MapSet.member?(state.used_questions, &1))
-      |> Enum.sort()
+    {:reply, unused_question_ids(state, nil), state}
+  end
 
-    {:reply, ids, state}
+  def handle_call({:remaining_question_ids, category}, _from, state) do
+    if valid_category?(category) do
+      {:reply, {:ok, unused_question_ids(state, String.trim(category))}, state}
+    else
+      {:reply, {:error, :invalid_category}, state}
+    end
   end
 
   def handle_call({:team_report, raw}, _from, state) do
@@ -420,6 +430,15 @@ defmodule QuizTournament do
       nil -> {:reply, {:error, :round_not_closed}, state}
       round -> {:reply, {:ok, answers_csv([round])}, state}
     end
+  end
+
+  defp unused_question_ids(state, category) do
+    state.bank
+    |> Enum.flat_map(fn {id, question} ->
+      if (is_nil(category) or question.category == category) and
+          not MapSet.member?(state.used_questions, id), do: [id], else: []
+    end)
+    |> Enum.sort()
   end
 
   defp answers_csv(rounds) do

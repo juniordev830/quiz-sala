@@ -594,4 +594,23 @@ defmodule QuizTournamentTest do
     assert {:error, :no_active_round} = QuizTournament.round_totals(pid)
   end
 
+  test "lists unused question IDs by category without exposing answers" do
+    pid = room(%{
+      8 => %{correct: 4, points: 20, category: "História"},
+      2 => %{correct: 3, category: "História"},
+      5 => %{correct: 1, category: "Geografia"}
+    }) |> register(["Equipe fictícia"])
+
+    assert QuizTournament.remaining_question_ids(pid, " História ") == {:ok, [2, 8]}
+    assert {:ok, 1} = QuizTournament.start_round(pid, [8])
+    assert :ok = QuizTournament.pause(pid)
+    assert QuizTournament.remaining_question_ids(pid, "História") == {:ok, [2]}
+    assert QuizTournament.remaining_question_ids(pid, "Geografia") == {:ok, [5]}
+    assert QuizTournament.remaining_question_ids(pid, "Não cadastrada") == {:ok, []}
+    for invalid <- [nil, " ", String.duplicate("a", 200)] do
+      assert QuizTournament.remaining_question_ids(pid, invalid) == {:error, :invalid_category}
+    end
+    assert QuizTournament.remaining_question_ids(pid) == [2, 5]
+  end
+
 end
