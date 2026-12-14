@@ -578,4 +578,20 @@ defmodule QuizTournamentTest do
       assert length(QuizTournament.leaderboard(pid)) == 20
     end
   end
+  test "shows anonymous totals for the active round without choices or mutation" do
+    pid = room() |> register(["Equipe fictícia A", "Equipe fictícia B"])
+    assert {:error, :no_active_round} = QuizTournament.round_totals(pid)
+    assert {:ok, 1} = QuizTournament.start_round(pid, [1, 2])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe fictícia A", 1, 2)
+    assert :ok = QuizTournament.pause(pid)
+    before = QuizTournament.history(pid)
+
+    assert {:ok, %{number: 1, paused: true, question_count: 2, team_count: 2,
+      submitted: 1, remaining: 3}} == QuizTournament.round_totals(pid)
+    assert before == QuizTournament.history(pid)
+
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    assert {:error, :no_active_round} = QuizTournament.round_totals(pid)
+  end
+
 end

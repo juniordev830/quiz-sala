@@ -92,6 +92,12 @@ perguntas e, por equipe, quantas respostas foram registradas e quantas faltam.
 A consulta não mostra escolhas, gabaritos ou pontos. Sem rodada ativa,
 retorna `{:error, :no_active_round}`. Veja os [critérios](docs/SPEC-PROGRESSO-DA-RODADA.md).
 
+Para projetar apenas o progresso geral, use `QuizTournament.round_totals(pid)`.
+O retorno traz número e estado de pausa da rodada, quantidades de perguntas
+e equipes e totais de respostas enviadas e restantes, sem nomes, escolhas
+ou pontos. Funciona também durante a pausa. Sem rodada aberta, retorna
+`{:error, :no_active_round}`.
+
 Para fechar a rodada que você conferiu, passe seu número:
 `QuizTournament.close_round(pid, numero_esperado)`. Se o pedido chegar
 depois que outra rodada começou, retorna `{:error, :round_mismatch}` sem
