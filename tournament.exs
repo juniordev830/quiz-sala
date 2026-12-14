@@ -43,6 +43,9 @@ defmodule QuizTournament do
   @doc "Returns round submission counts, without exposing any answers or scores."
   def round_progress(pid), do: GenServer.call(pid, :round_progress)
 
+  @doc "Returns only aggregate submission counts for the open round."
+  def round_totals(pid), do: GenServer.call(pid, :round_totals)
+
   def history(pid), do: GenServer.call(pid, :history)
   def category_stats(pid), do: GenServer.call(pid, :category_stats)
   def team_report(pid, name), do: GenServer.call(pid, {:team_report, name})
@@ -336,6 +339,21 @@ defmodule QuizTournament do
 
     progress = %{number: round.number, paused: round.paused, question_count: question_count, teams: teams}
     {:reply, {:ok, progress}, state}
+  end
+
+  def handle_call(:round_totals, _from, %{current: nil} = state) do
+    {:reply, {:error, :no_active_round}, state}
+  end
+
+  def handle_call(:round_totals, _from, state) do
+    round = state.current
+    question_count = length(round.ids)
+    team_count = map_size(state.teams)
+    submitted = map_size(round.answers)
+
+    totals = %{number: round.number, paused: round.paused, question_count: question_count,
+      team_count: team_count, submitted: submitted, remaining: question_count * team_count - submitted}
+    {:reply, {:ok, totals}, state}
   end
 
   def handle_call(:history, _from, state) do
