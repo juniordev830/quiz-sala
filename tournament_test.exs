@@ -594,6 +594,22 @@ defmodule QuizTournamentTest do
     assert {:error, :no_active_round} = QuizTournament.round_totals(pid)
   end
 
+  test "reports response counts in round order without exposing choices" do
+    pid = room() |> register(["Equipe fictícia A", "Equipe fictícia B"])
+    snapshot = fn -> apply(QuizTournament, :round_question_totals, [pid]) end
+    assert snapshot.() == {:error, :no_active_round}
+    assert {:ok, 1} = QuizTournament.start_round(pid, [3, 1])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe fictícia A", 1, 2)
+    assert :ok = QuizTournament.pause(pid)
+    assert snapshot.() == {:ok, %{number: 1, paused: true, team_count: 2, questions: [
+      %{id: 3, submitted: 0, remaining: 2},
+      %{id: 1, submitted: 1, remaining: 1}
+    ]}}
+    assert QuizTournament.history(pid) == []
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    assert snapshot.() == {:error, :no_active_round}
+  end
+
   test "lists unused question IDs by category without exposing answers" do
     pid = room(%{
       8 => %{correct: 4, points: 20, category: "História"},
