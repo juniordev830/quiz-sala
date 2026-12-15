@@ -104,6 +104,12 @@ e equipes e totais de respostas enviadas e restantes, sem nomes, escolhas
 ou pontos. Funciona também durante a pausa. Sem rodada aberta, retorna
 `{:error, :no_active_round}`.
 
+Para identificar quais perguntas ainda aguardam respostas, use
+`QuizTournament.round_question_totals(pid)`. O retorno lista as perguntas na
+ordem da rodada, com o ID e as contagens de respostas enviadas e faltantes;
+não inclui nomes, escolhas nem pontuação. A consulta funciona durante a
+pausa e retorna `{:error, :no_active_round}` fora de uma rodada.
+
 Para fechar a rodada que você conferiu, passe seu número:
 `QuizTournament.close_round(pid, numero_esperado)`. Se o pedido chegar
 depois que outra rodada começou, retorna `{:error, :round_mismatch}` sem

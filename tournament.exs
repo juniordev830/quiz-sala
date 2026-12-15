@@ -46,6 +46,9 @@ defmodule QuizTournament do
   @doc "Returns only aggregate submission counts for the open round."
   def round_totals(pid), do: GenServer.call(pid, :round_totals)
 
+  @doc "Returns submitted and remaining answer counts per active question, without team names or choices."
+  def round_question_totals(pid), do: GenServer.call(pid, :round_question_totals)
+
   def history(pid), do: GenServer.call(pid, :history)
   def category_stats(pid), do: GenServer.call(pid, :category_stats)
   def team_report(pid, name), do: GenServer.call(pid, {:team_report, name})
@@ -359,6 +362,26 @@ defmodule QuizTournament do
 
     totals = %{number: round.number, paused: round.paused, question_count: question_count,
       team_count: team_count, submitted: submitted, remaining: question_count * team_count - submitted}
+    {:reply, {:ok, totals}, state}
+  end
+
+  def handle_call(:round_question_totals, _from, %{current: nil} = state) do
+    {:reply, {:error, :no_active_round}, state}
+  end
+
+  def handle_call(:round_question_totals, _from, state) do
+    round = state.current
+    team_count = map_size(state.teams)
+    by_question = Enum.reduce(round.answers, %{}, fn {{_name, id}, _choice}, counts ->
+      Map.update(counts, id, 1, &(&1 + 1))
+    end)
+
+    questions = Enum.map(round.ids, fn id ->
+      submitted = Map.get(by_question, id, 0)
+      %{id: id, submitted: submitted, remaining: team_count - submitted}
+    end)
+
+    totals = %{number: round.number, paused: round.paused, team_count: team_count, questions: questions}
     {:reply, {:ok, totals}, state}
   end
 
