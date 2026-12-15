@@ -12,19 +12,34 @@ A sala original remove espaços no início e no fim do nome da equipe antes de v
 
 ## Como executar
 
-Instale Elixir 1.18 com Erlang/OTP. O arquivo usa somente biblioteca padrão, GenServer ou ExUnit. Os comandos abaixo partem da raiz do repositório.
+Use **Elixir 1.18** e uma versão compatível do Erlang/OTP (a execução local
+abaixo foi conferida com OTP 27). Na raiz do clone, confira a instalação e
+rode a sala original. Não é necessário instalar dependências com Mix.
 
 ```sh
+elixir --version
 elixir main.exs --demo
 ```
 
+A demonstração simula duas respostas fictícias e mostra um placar de 10
+pontos para a Equipe Azul e 0 para a Equipe Verde. O comando termina após
+exibir o placar: não inicia servidor nem mantém uma sala em funcionamento.
+Para simular várias rodadas com pausa, apuração e exportação, siga o
+[exemplo de torneio](#torneios-por-rodadas-nova-implementação).
+
 ## Testes
+
+Rode as duas suítes, também a partir da raiz:
 
 ```sh
 elixir main.exs --self-test
+elixir tournament_test.exs
 ```
 
-Os testes cobrem invariantes e entradas inválidas. O workflow em `.github/workflows/ci.yml` também executa a validação no GitHub Actions, com resultados na aba Actions associados ao commit.
+A primeira verifica o núcleo da sala; a segunda verifica torneios, relatórios
+e concorrência. As duas devem terminar com `0 failures`. O workflow
+`.github/workflows/ci.yml` executa ambas no GitHub Actions; consulte a aba
+Actions para ver o resultado associado ao commit.
 
 ## Organização e limites
 
