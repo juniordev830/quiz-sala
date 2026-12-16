@@ -51,9 +51,10 @@ A proposta completa de evolução está em `ARQUITETURA.md`. As tecnologias prop
 
 ## Próximas entregas
 
-- [ ] Criar sala e perguntas — ampliar o núcleo atual até o fluxo completo.
-- [ ] Receber respostas das equipes — ampliar o núcleo atual até o fluxo completo.
-- [ ] Atualizar placar em tempo real — ampliar o núcleo atual até o fluxo completo.
+A criação da sala, o cadastro de perguntas e o registro de respostas já
+funcionam em memória. No torneio, o placar só muda ao apurar uma rodada fechada.
+O próximo passo para uso multiplayer seria disponibilizar a sala em rede,
+com controle de acesso e recuperação do estado.
 
 Licença: ainda não definida.
 
@@ -94,6 +95,11 @@ IO.inspect(QuizTournament.leaderboard(pid))
 IO.puts(QuizTournament.export_csv(pid))
 '
 ```
+
+Confira dois resultados: Azul termina em primeiro com 10 pontos; Verde termina
+em segundo com 0 pontos. O CSV tem duas linhas de dados, abaixo do cabeçalho:
+`Azul,10,1,0,1,1,1` e `Verde,0,0,0,0,0,1`. Nenhum erro foi contado
+para Verde: perguntas em branco não são respostas incorretas.
 
 Para organizar a próxima rodada, `QuizTournament.remaining_question_ids(pid)`
 lista em ordem crescente os IDs ainda disponíveis. Perguntas já selecionadas

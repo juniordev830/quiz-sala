@@ -2,15 +2,25 @@
 
 ## Escopo real
 
-Demonstração Elixir com GenServer de sala e pontuação; não há servidor multiplayer publicado.
+Demonstração local em Elixir com uma sala GenServer e um torneio por rodadas. Não há servidor multiplayer nem persistência.
 
 ## Arquivos relacionados
 
-`main.exs` e `ARQUITETURA.md`.
+`main.exs` contém a sala original, `tournament.exs` contém o torneio e `ARQUITETURA.md` descreve a evolução planejada.
 
 ## Procedimento de validação
 
-`elixir main.exs --demo` e `elixir main.exs --self-test` com Elixir/Erlang adequados.
+Com Elixir 1.18 e Erlang/OTP compatível, rode na raiz do repositório:
+
+```sh
+elixir main.exs --demo
+elixir main.exs --self-test
+elixir tournament_test.exs
+```
+
+As duas suítes devem terminar com `0 failures`. Para verificar o fluxo de
+cadastro, resposta, apuração e exportação, execute também o
+[exemplo do torneio](../README.md#torneios-por-rodadas-nova-implementação).
 
 Se algo não puder ser executado, registrar como pendente, sem afirmar sucesso. Preservar resultados reais de CI vinculados aos commits relevantes.
 
