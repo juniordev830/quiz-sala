@@ -91,12 +91,18 @@ elixir -r tournament.exs -e '
 {:ok, 1} = QuizTournament.start_round(pid, [1, 2])
 {:ok, :recorded} = QuizTournament.submit(pid, "Azul", 1, 2)
 {:ok, _} = QuizTournament.close_round(pid)
+{:ok, rodada} = QuizTournament.round_report(pid, 1)
+IO.puts("Respostas na rodada: #{rodada.submissions}")
 IO.inspect(QuizTournament.leaderboard(pid))
 IO.puts(QuizTournament.export_csv(pid))
 '
 ```
 
-Confira dois resultados: Azul termina em primeiro com 10 pontos; Verde termina
+A consulta da rodada imprime `Respostas na rodada: 1`.
+`round_report(pid, numero)` retorna apenas a rodada apurada, sem consultar todas
+as rodadas nem expor respostas da rodada ativa (`:round_not_closed`).
+
+Confira o placar: Azul termina em primeiro com 10 pontos; Verde termina
 em segundo com 0 pontos. O CSV tem duas linhas de dados, abaixo do cabeçalho:
 `Azul,10,1,0,1,1,1` e `Verde,0,0,0,0,0,1`. Nenhum erro foi contado
 para Verde: perguntas em branco não são respostas incorretas.

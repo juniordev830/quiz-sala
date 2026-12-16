@@ -50,6 +50,9 @@ defmodule QuizTournament do
   def round_question_totals(pid), do: GenServer.call(pid, :round_question_totals)
 
   def history(pid), do: GenServer.call(pid, :history)
+  @doc "Returns one completed round without exposing answers from the current round."
+  def round_report(pid, number), do: GenServer.call(pid, {:round_report, number})
+
   def category_stats(pid), do: GenServer.call(pid, :category_stats)
   def team_report(pid, name), do: GenServer.call(pid, {:team_report, name})
   def export_csv(pid), do: GenServer.call(pid, :export_csv)
@@ -387,6 +390,17 @@ defmodule QuizTournament do
 
   def handle_call(:history, _from, state) do
     {:reply, Enum.reverse(state.rounds), state}
+  end
+
+  def handle_call({:round_report, number}, _from, state) do
+    result =
+      cond do
+        not is_integer(number) or number < 1 -> {:error, :invalid_round}
+        state.current != nil and state.current.number == number -> {:error, :round_not_closed}
+        round = Enum.find(state.rounds, &(&1.number == number)) -> {:ok, round}
+        true -> {:error, :unknown_round}
+      end
+    {:reply, result, state}
   end
 
   def handle_call(:question_ids, _from, state) do

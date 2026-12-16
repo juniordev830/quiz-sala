@@ -19,6 +19,21 @@ defmodule QuizTournamentTest do
     pid
   end
 
+  test "reports one completed round while keeping active answers private" do
+    pid = room() |> register(["Azul"]) |> play([1])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Azul", 1, 2)
+    assert {:error, :round_not_closed} = QuizTournament.round_report(pid, 1)
+    assert {:ok, first} = QuizTournament.close_round(pid)
+    assert {:ok, 2} = QuizTournament.start_round(pid, [2])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Azul", 2, 3)
+    assert {:ok, ^first} = QuizTournament.round_report(pid, 1)
+    assert {:error, :round_not_closed} = QuizTournament.round_report(pid, 2)
+    assert {:error, :unknown_round} = QuizTournament.round_report(pid, 3)
+    assert {:error, :invalid_round} = QuizTournament.round_report(pid, "1")
+    assert [^first] = QuizTournament.history(pid)
+    assert %{active_round: 2, submissions: 1} = QuizTournament.status(pid)
+  end
+
   test "lists only the unused question IDs in sorted order" do
     pid = room(%{9 => 2, 3 => 1, 5 => 4}) |> register(["Azul"])
     assert QuizTournament.remaining_question_ids(pid) == [3, 5, 9]
