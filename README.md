@@ -27,6 +27,31 @@ exibir o placar: não inicia servidor nem mantém uma sala em funcionamento.
 Para simular várias rodadas com pausa, apuração e exportação, siga o
 [exemplo de torneio](#torneios-por-rodadas-nova-implementação).
 
+## Mapa de arquitetura
+
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
+```mermaid
+flowchart TD
+  subgraph painel["QUIZ SALA · DOIS MODOS LOCAIS"]
+    direction TB
+    demo("Demonstração da sala original<br/>main.exs")
+    sala("Sala de uma resposta por pergunta<br/>main.exs · QuizRoom")
+    roteiro("Testes do torneio<br/>tournament_test.exs")
+    torneio("Rodadas, apuração e exportação<br/>tournament.exs · QuizTournament")
+    memoria("Estado isolado por sala<br/>GenServer")
+    demo -->|registra respostas e consulta o placar| sala
+    sala -->|mantém placar em memória| memoria
+    roteiro -->|exercita as transições| torneio
+    torneio -->|mantém rodadas em memória| memoria
+  end
+  style painel fill:#e4e8fb,stroke:#9b8cba,color:#232642
+  classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440,stroke-width:1.4px
+  class demo,sala,roteiro,torneio,memoria card
+  linkStyle default stroke:#796394,stroke-width:1.5px
+```
+
+A [sala original](main.exs) e o [torneio por rodadas](tournament.exs) são dois módulos independentes. Cada execução hospeda seu próprio estado em memória por processo GenServer. Não compartilham placar e não iniciam servidor de rede. O [teste do torneio](tournament_test.exs) percorre as operações e as exportações.
+
 ## Testes
 
 Rode as duas suítes, também a partir da raiz:
