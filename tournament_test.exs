@@ -644,4 +644,35 @@ defmodule QuizTournamentTest do
     assert QuizTournament.remaining_question_ids(pid) == [2, 5]
   end
 
+  test "closed round totals omit identities, answers and points" do
+    pid = room() |> register(["Equipe fictícia A", "Equipe fictícia B"])
+    totals = fn number -> apply(QuizTournament, :closed_round_totals, [pid, number]) end
+    assert {:error, :unknown_round} = totals.(1)
+    assert {:error, :invalid_round} = totals.("1")
+    assert {:ok, 1} = QuizTournament.start_round(pid, [1, 2])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe fictícia A", 1, 2)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe fictícia B", 1, 3)
+    assert {:error, :round_not_closed} = totals.(1)
+    assert :ok = QuizTournament.pause(pid)
+    assert {:error, :round_not_closed} = totals.(1)
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    expected = %{number: 1, question_count: 2, team_count: 2,
+      submitted: 2, correct: 1, wrong: 1, remaining: 2}
+    assert {:ok, ^expected} = totals.(1)
+    assert {:ok, 2} = QuizTournament.start_round(pid, [3])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe fictícia A", 3, 4)
+    before = {QuizTournament.history(pid), QuizTournament.leaderboard(pid), QuizTournament.status(pid)}
+    assert {:ok, ^expected} = totals.(1)
+    assert {:error, :round_not_closed} = totals.(2)
+    assert {:error, :unknown_round} = totals.(3)
+    assert before == {QuizTournament.history(pid), QuizTournament.leaderboard(pid), QuizTournament.status(pid)}
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    assert totals.(2) == {:ok, %{number: 2, question_count: 1, team_count: 2,
+      submitted: 1, correct: 1, wrong: 0, remaining: 1}}
+    assert {:ok, 3} = QuizTournament.start_round(pid, [4])
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    assert totals.(3) == {:ok, %{number: 3, question_count: 1, team_count: 2,
+      submitted: 0, correct: 0, wrong: 0, remaining: 2}}
+  end
+
 end
