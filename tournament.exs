@@ -53,6 +53,9 @@ defmodule QuizTournament do
   @doc "Returns one completed round without exposing answers from the current round."
   def round_report(pid, number), do: GenServer.call(pid, {:round_report, number})
 
+  @doc "Returns aggregate counts for one closed round, without identities, choices or points."
+  def closed_round_totals(pid, number), do: GenServer.call(pid, {:closed_round_totals, number})
+
   def category_stats(pid), do: GenServer.call(pid, :category_stats)
   def team_report(pid, name), do: GenServer.call(pid, {:team_report, name})
   def export_csv(pid), do: GenServer.call(pid, :export_csv)
@@ -393,12 +396,19 @@ defmodule QuizTournament do
   end
 
   def handle_call({:round_report, number}, _from, state) do
+    {:reply, find_closed_round(state, number), state}
+  end
+
+  def handle_call({:closed_round_totals, number}, _from, state) do
     result =
-      cond do
-        not is_integer(number) or number < 1 -> {:error, :invalid_round}
-        state.current != nil and state.current.number == number -> {:error, :round_not_closed}
-        round = Enum.find(state.rounds, &(&1.number == number)) -> {:ok, round}
-        true -> {:error, :unknown_round}
+      with {:ok, round} <- find_closed_round(state, number) do
+        correct = Enum.count(round.details, & &1.correct)
+        question_count = length(round.questions)
+        team_count = map_size(state.teams)
+        {:ok, %{number: round.number, question_count: question_count,
+          team_count: team_count, submitted: round.submissions, correct: correct,
+          wrong: round.submissions - correct,
+          remaining: question_count * team_count - round.submissions}}
       end
     {:reply, result, state}
   end
@@ -466,6 +476,15 @@ defmodule QuizTournament do
     case Enum.find(state.rounds, &(&1.number == number)) do
       nil -> {:reply, {:error, :round_not_closed}, state}
       round -> {:reply, {:ok, answers_csv([round])}, state}
+    end
+  end
+
+  defp find_closed_round(state, number) do
+    cond do
+      not is_integer(number) or number < 1 -> {:error, :invalid_round}
+      state.current != nil and state.current.number == number -> {:error, :round_not_closed}
+      round = Enum.find(state.rounds, &(&1.number == number)) -> {:ok, round}
+      true -> {:error, :unknown_round}
     end
   end
 

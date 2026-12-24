@@ -34,20 +34,22 @@ Para simular várias rodadas com pausa, apuração e exportação, siga o
 flowchart TD
   subgraph painel["QUIZ SALA · DOIS MODOS LOCAIS"]
     direction TB
-    demo("Demonstração da sala original<br/>main.exs")
-    sala("Sala de uma resposta por pergunta<br/>main.exs · QuizRoom")
+    demo("Demonstração local<br/>main.exs")
+    sala("QuizRoom<br/>placar e respostas")
     roteiro("Testes do torneio<br/>tournament_test.exs")
-    torneio("Rodadas, apuração e exportação<br/>tournament.exs · QuizTournament")
-    memoria("Estado isolado por sala<br/>GenServer")
-    demo -->|registra respostas e consulta o placar| sala
-    sala -->|mantém placar em memória| memoria
-    roteiro -->|exercita as transições| torneio
-    torneio -->|mantém rodadas em memória| memoria
+    torneio("QuizTournament<br/>rodadas e apuração")
+    memoria("Estado em memória<br/>GenServer")
+    consulta("Totais sem nomes e CSV<br/>tournament.exs")
+    demo -->|"simula respostas"| sala
+    roteiro -->|"testa rodadas"| torneio
+    sala -->|"mantém placar"| memoria
+    torneio -->|"mantém estado"| memoria
+    torneio -->|"resume ou exporta"| consulta
   end
   style painel fill:#e4e8fb,stroke:#9b8cba,color:#232642
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440,stroke-width:1.4px
-  class demo,sala,roteiro,torneio,memoria card
-  linkStyle default stroke:#796394,stroke-width:1.5px
+  class demo,sala,roteiro,torneio,memoria,consulta card
+  linkStyle default stroke:#51466e,stroke-width:2px
 ```
 
 A [sala original](main.exs) e o [torneio por rodadas](tournament.exs) são dois módulos independentes. Cada execução hospeda seu próprio estado em memória por processo GenServer. Não compartilham placar e não iniciam servidor de rede. O [teste do torneio](tournament_test.exs) percorre as operações e as exportações.
@@ -161,6 +163,16 @@ Para identificar quais perguntas ainda aguardam respostas, use
 ordem da rodada, com o ID e as contagens de respostas enviadas e faltantes;
 não inclui nomes, escolhas nem pontuação. A consulta funciona durante a
 pausa e retorna `{:error, :no_active_round}` fora de uma rodada.
+
+Para projetar o resultado de uma rodada **já apurada** sem nomes, escolhas,
+gabaritos, IDs de perguntas ou pontuação por equipe, use
+`QuizTournament.closed_round_totals(pid, numero)`. O retorno `{:ok, mapa}`
+contém `number`, `question_count`, `team_count`, `submitted`, `correct`,
+`wrong` e `remaining` (perguntas não respondidas, não erros). Uma rodada
+aberta/pausada retorna `{:error, :round_not_closed}`, uma inexistente
+`{:error, :unknown_round}` e número inválido `{:error, :invalid_round}`.
+A consulta não altera a competição; totais de grupos pequenos ainda podem
+permitir inferências, portanto não garantem anonimato.
 
 Para fechar a rodada que você conferiu, passe seu número:
 `QuizTournament.close_round(pid, numero_esperado)`. Se o pedido chegar
