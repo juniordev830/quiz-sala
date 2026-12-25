@@ -219,7 +219,11 @@ placar, histórico e isolamento entre salas. CSV neutraliza marcadores de fórmu
 de largura inteira. Isso reduz o risco, mas não garante o comportamento de
 todos os importadores; dados não confiáveis devem ser importados como texto.
 Nomes e categorias rejeitam controles Unicode C0/C1 internos após a
-normalização. Opções devem ser listas de palavras-chave Elixir.
+normalização. No torneio, nomes de equipe têm até 80 grafemas e 320 bytes
+UTF-8; categorias, até 60 grafemas e 240 bytes, após remover espaços
+externos. Esses limites simultâneos evitam que sequências de marcas
+combinantes ocupem memória sem respeitar o limite aparente de texto.
+Opções devem ser listas de palavras-chave Elixir.
 
 ### Limites atuais
 

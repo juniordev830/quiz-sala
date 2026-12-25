@@ -1,5 +1,10 @@
 # Histórico
 
+## Não lançado
+
+- Limita também os bytes UTF-8 dos nomes e categorias do torneio; preserva
+  nomes Unicode válidos e aplica ambos os limites após aparar espaços.
+
 ## 0.1.0
 
 - Limita o diagnóstico interno do torneio a 1.024 eventos sem identidades,
