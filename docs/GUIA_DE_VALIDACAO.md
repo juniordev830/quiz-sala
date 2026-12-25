@@ -38,3 +38,23 @@ Ao evoluir para multiplayer, definir autorização de sala, persistência e recu
 - [ ] Anexar evidência de teste ou reprodução real.
 - [ ] Revisar acessibilidade, privacidade e licenças quando aplicável.
 - [ ] Submeter em branch separada e revisar antes de merge.
+
+
+## Medição local de referência — 25/12/2026
+
+Elixir 1.18.3, OTP 27, Linux, dois schedulers, dados fictícios, um processo
+GenServer por medição e chamadas sequenciais. Uma rodada de aquecimento e
+mediana de três medições; criação e registro de equipes fora dos tempos.
+Comando: `elixir tools/benchmark.exs`.
+
+| Respostas (equipes × perguntas) | Registro (ms) | Apuração (ms) | CSV (ms) |
+|---:|---:|---:|---:|
+| 100 (10 × 10) | 0,405 | 0,035 | 1,330 |
+| 625 (25 × 25) | 2,817 | 0,205 | 7,678 |
+| 2.500 (50 × 50) | 15,187 | 1,018 | 31,668 |
+
+Não representa vazão de produção nem carga máxima. A lista interna de eventos
+cresce com as operações e o cálculo da sequência percorre essa lista. Antes
+de expor o jogo em rede, limitar retenção, medir carga concorrente e integrar
+autenticação e recuperação. A versão local não garante sigilo frente a outro
+processo com acesso ao mesmo runtime.

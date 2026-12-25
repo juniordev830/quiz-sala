@@ -38,9 +38,10 @@ A estrutura de código será ajustada às convenções de Elixir; estas camadas 
 
 ## Escopo funcional
 
-- [ ] Criar sala e perguntas
-- [ ] Receber respostas das equipes
-- [ ] Atualizar placar em tempo real
+- [x] Criar sala e perguntas locais
+- [x] Receber respostas das equipes pela API GenServer
+- [x] Atualizar placar em memória conforme as regras
+- [ ] Sala em rede com autorização e recuperação
 
 ## Dados e integrações
 
@@ -48,4 +49,4 @@ Não há serviços externos conectados nem dados reais neste pacote. Exemplos de
 
 ## Estado de validação
 
-A especificação foi preparada. Compilação e testes da aplicação ainda não se aplicam porque o código não foi implementado.
+Os módulos em Elixir já são executáveis localmente. As suítes ExUnit da sala e do torneio validam a API, incluindo concorrência e relatórios. Phoenix Channels e armazenamento durável são propostas, não implementações atuais.

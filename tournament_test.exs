@@ -494,6 +494,17 @@ defmodule QuizTournamentTest do
     end
   end
 
+  test "rejects terminal controls and non-keyword options without changing room" do
+    assert {:error, :invalid_options} = QuizTournament.start_link(%{1 => 2}, [:bad])
+    assert {:error, :invalid_category} = QuizTournament.normalize_question(1, %{correct: 2, category: "Fictícia\u009B"})
+    pid = room()
+    for name <- ["A\u001B[31m", "A\u009B31m", "A\u0000B", "A\u007FB"] do
+      assert {:error, :invalid_team} = QuizTournament.register(pid, name)
+    end
+    assert QuizTournament.status(pid).teams == 0
+    assert {:ok, "Azul 🚲"} = QuizTournament.register(pid, "Azul 🚲")
+  end
+
   describe "CSV exports" do
     test "exports a stable header even without registered teams" do
       pid = room()
@@ -518,6 +529,18 @@ defmodule QuizTournamentTest do
       assert String.contains?(csv, "'=1+1")
       assert String.contains?(csv, "'@SUM(A1)")
       assert String.contains?(csv, "'+SUM(A1)")
+    end
+
+    test "neutralizes BOM and fullwidth formula prefixes in both exports" do
+      pid = room(%{1 => %{correct: 2, category: "\uFEFF ＝1+1"}})
+        |> register(["\uFEFF =1+1", "＋2"]) |> play([1])
+      assert {:ok, :recorded} = QuizTournament.submit(pid, "＋2", 1, 2)
+      assert {:ok, _} = QuizTournament.close_round(pid)
+      for prefix <- ["'\uFEFF =1+1", "'＋2"] do
+        assert String.contains?(QuizTournament.export_csv(pid), prefix)
+        assert String.contains?(QuizTournament.export_answers_csv(pid), prefix)
+      end
+      assert String.contains?(QuizTournament.export_answers_csv(pid), "'\uFEFF ＝1+1")
     end
 
     test "exports only the requested closed round and never an active or paused round" do

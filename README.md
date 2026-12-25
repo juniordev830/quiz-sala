@@ -2,7 +2,7 @@
 
 **Navegação** · [Implementado na primeira versão](#implementado-na-primeira-versão) · [Como executar](#como-executar) · [Testes](#testes) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
 
-Competição de perguntas por equipes em uma sala compartilhada.
+Versão **0.1.0** — núcleo local de competição de perguntas por equipes.
 
 ## Implementado na primeira versão
 
@@ -39,7 +39,7 @@ flowchart TD
     roteiro("Testes do torneio<br/>tournament_test.exs")
     torneio("QuizTournament<br/>rodadas e apuração")
     memoria("Estado em memória<br/>GenServer")
-    consulta("Totais sem nomes e CSV<br/>tournament.exs")
+    consulta("Totais sem nomes e CSV protegido<br/>tournament.exs")
     demo -->|"simula respostas"| sala
     roteiro -->|"testa rodadas"| torneio
     sala -->|"mantém placar"| memoria
@@ -209,8 +209,11 @@ elixir tournament_test.exs
 
 O workflow executa **ambas** as suítes em Elixir 1.18. A suíte adicional cobre
 validação, limites, concorrência, segurança da exportação CSV, pontuação,
-placar, histórico e isolamento entre salas. CSV neutraliza células que poderiam
-ser interpretadas como fórmulas por planilhas.
+placar, histórico e isolamento entre salas. CSV neutraliza marcadores de fórmulas também após espaços, BOM e variantes
+de largura inteira. Isso reduz o risco, mas não garante o comportamento de
+todos os importadores; dados não confiáveis devem ser importados como texto.
+Nomes e categorias rejeitam controles Unicode C0/C1 internos após a
+normalização. Opções devem ser listas de palavras-chave Elixir.
 
 ### Limites atuais
 
@@ -224,3 +227,23 @@ como recursos já entregues.
 Por que operações da mesma rodada devem ser coordenadas pelo processo que detém o estado? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+
+## Pacote fonte local e reproduzibilidade
+
+Com Elixir 1.18, Erlang/OTP 27 e Python 3:
+
+```sh
+python3 tools/package_source.py
+python3 tools/verify_source.py
+elixir tools/benchmark.exs
+```
+
+O ZIP versionado inclui somente fontes, testes e documentação de uma lista
+explícita; não inclui Erlang/Elixir, dados de participantes ou executáveis.
+O verificador gera duas cópias idênticas, extrai em diretório temporário e
+executa as duas suítes e a demonstração. O CI usa a mesma imagem Elixir
+pinada, sem rede na execução extraída. Reversão: execute o commit anterior
+em outro checkout; nenhum estado persistente é migrado. Consulte o
+[histórico](CHANGELOG.md) e o [benchmark](docs/GUIA_DE_VALIDACAO.md).
+Ainda não há licença autoral declarada: não redistribua comercialmente.

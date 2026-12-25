@@ -12,3 +12,7 @@ target/
 vendor/
 node_modules/
 *.log
+
+# Pacote local
+dist/
+__pycache__/
