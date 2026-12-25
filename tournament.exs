@@ -13,6 +13,8 @@ defmodule QuizTournament do
   @max_questions 500
   @max_team_name 80
   @max_category_name 60
+  @max_team_bytes 320
+  @max_category_bytes 240
 
   def start_link(questions, opts \\ []) do
     with {:ok, bank} <- normalize_bank(questions),
@@ -121,16 +123,21 @@ defmodule QuizTournament do
       not is_integer(points) or points not in 1..100 -> {:error, :invalid_points}
       not valid_category?(category) -> {:error, :invalid_category}
       true ->
-        {:ok, %{correct: correct, points: points, category: String.trim(category)}}
+        {:ok, %{correct: correct, points: points, category: :binary.copy(String.trim(category))}}
     end
   end
 
   def normalize_question(_, _), do: {:error, :invalid_question}
 
   defp valid_category?(category) do
-    is_binary(category) and String.valid?(category) and String.trim(category) != "" and
-      String.length(category) <= @max_category_name and
-      not Regex.match?(~r/\p{Cc}/u, String.trim(category))
+    if is_binary(category) and String.valid?(category) do
+      normalized = String.trim(category)
+      normalized != "" and byte_size(normalized) <= @max_category_bytes and
+        String.length(normalized) <= @max_category_name and
+        not Regex.match?(~r/\p{Cc}/u, normalized)
+    else
+      false
+    end
   end
 
   defp validate_max_teams(opts) when is_list(opts) do
@@ -159,9 +166,10 @@ defmodule QuizTournament do
 
     cond do
       normalized == "" -> {:error, :invalid_team}
+      byte_size(normalized) > @max_team_bytes -> {:error, :invalid_team}
       String.length(normalized) > @max_team_name -> {:error, :invalid_team}
       Regex.match?(~r/\p{Cc}/u, normalized) -> {:error, :invalid_team}
-      true -> {:ok, normalized}
+      true -> {:ok, :binary.copy(normalized)}
     end
   end
 

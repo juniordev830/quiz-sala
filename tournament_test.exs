@@ -219,6 +219,32 @@ defmodule QuizTournamentTest do
     end
   end
 
+  test "bounds UTF-8 bytes in team names independently of graphemes" do
+    # Combining marks can form one grapheme while occupying hundreds of bytes.
+    oversized = "a" <> String.duplicate("\u0301", 160)
+    assert String.length(oversized) == 1
+    assert byte_size(oversized) == 321
+
+    pid = room()
+    assert {:error, :invalid_team} = QuizTournament.register(pid, oversized)
+    assert QuizTournament.status(pid).teams == 0
+    name = String.duplicate("🚲", 80)
+    assert {:ok, ^name} = QuizTournament.register(pid, " " <> name <> " ")
+  end
+
+  test "bounds UTF-8 bytes in categories independently of graphemes" do
+    pid = room()
+    oversized = "a" <> String.duplicate("\u0301", 120)
+    assert String.length(oversized) == 1
+    assert byte_size(oversized) == 241
+    assert {:error, :invalid_category} =
+      QuizTournament.add_question(pid, 5, %{correct: 2, category: oversized})
+    assert QuizTournament.question_ids(pid) == [1, 2, 3, 4]
+    category = String.duplicate("🚲", 60)
+    assert :ok = QuizTournament.add_question(pid, 5, %{correct: 2, category: " " <> category <> " "})
+    assert {:ok, [5]} = QuizTournament.remaining_question_ids(pid, category)
+  end
+
   describe "registration" do
     test "registers normalized names" do
       pid = room()
