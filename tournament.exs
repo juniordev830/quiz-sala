@@ -9,6 +9,7 @@ defmodule QuizTournament do
   """
   use GenServer
 
+  @max_events 1024
   @max_questions 500
   @max_team_name 80
   @max_category_name 60
@@ -83,7 +84,8 @@ defmodule QuizTournament do
        used_questions: MapSet.new(),
        current: nil,
        rounds: [],
-       events: [],
+       events: :queue.new(),
+       event_sequence: 0,
        next_round: 1
      }}
   end
@@ -163,9 +165,14 @@ defmodule QuizTournament do
     end
   end
 
-  defp event(state, kind, data) do
-    entry = %{sequence: length(state.events) + 1, kind: kind, data: data}
-    %{state | events: [entry | state.events]}
+  # Diagnostic metadata is not an audit log: retain only a bounded window,
+  # with no team names, question IDs or submitted choices.
+  defp event(state, kind) do
+    sequence = state.event_sequence + 1
+    entry = %{sequence: sequence, kind: kind}
+    events = :queue.in(entry, state.events)
+    events = if sequence > @max_events, do: :queue.drop(events), else: events
+    %{state | events: events, event_sequence: sequence}
   end
 
   defp new_team(name) do
@@ -182,7 +189,7 @@ defmodule QuizTournament do
         map_size(state.teams) >= state.max_teams -> {:reply, {:error, :team_limit}, state}
         true ->
           updated = %{state | teams: Map.put(state.teams, name, new_team(name))}
-          {:reply, {:ok, name}, event(updated, :team_registered, name)}
+          {:reply, {:ok, name}, event(updated, :team_registered)}
       end
     else
       error -> {:reply, error, state}
@@ -196,7 +203,7 @@ defmodule QuizTournament do
         not Map.has_key?(state.teams, name) -> {:reply, {:error, :unknown_team}, state}
         true ->
           updated = %{state | teams: Map.delete(state.teams, name)}
-          {:reply, :ok, event(updated, :team_removed, name)}
+          {:reply, :ok, event(updated, :team_removed)}
       end
     else
       error -> {:reply, error, state}
@@ -212,7 +219,7 @@ defmodule QuizTournament do
         case normalize_question(id, question) do
           {:ok, normalized} ->
             updated = %{state | bank: Map.put(state.bank, id, normalized)}
-            {:reply, :ok, event(updated, :question_added, id)}
+            {:reply, :ok, event(updated, :question_added)}
           error -> {:reply, error, state}
         end
     end
@@ -233,7 +240,7 @@ defmodule QuizTournament do
         round = %{number: state.next_round, ids: ids, answers: %{}, paused: false}
         updated = %{state | current: round,
           used_questions: Enum.reduce(ids, state.used_questions, &MapSet.put(&2, &1))}
-        {:reply, {:ok, round.number}, event(updated, :round_started, round.number)}
+        {:reply, {:ok, round.number}, event(updated, :round_started)}
     end
   end
 
@@ -253,7 +260,7 @@ defmodule QuizTournament do
           current = %{state.current | answers:
             Map.put(state.current.answers, {name, id}, choice)}
           updated = %{state | current: current}
-          {:reply, {:ok, :recorded}, event(updated, :answer_recorded, {name, id})}
+          {:reply, {:ok, :recorded}, event(updated, :answer_recorded)}
       end
     else
       error -> {:reply, error, state}
@@ -266,7 +273,7 @@ defmodule QuizTournament do
       state.current.paused -> {:reply, {:error, :already_paused}, state}
       true ->
         updated = %{state | current: %{state.current | paused: true}}
-        {:reply, :ok, event(updated, :round_paused, state.current.number)}
+        {:reply, :ok, event(updated, :round_paused)}
     end
   end
 
@@ -276,7 +283,7 @@ defmodule QuizTournament do
       not state.current.paused -> {:reply, {:error, :not_paused}, state}
       true ->
         updated = %{state | current: %{state.current | paused: false}}
-        {:reply, :ok, event(updated, :round_resumed, state.current.number)}
+        {:reply, :ok, event(updated, :round_resumed)}
     end
   end
 
@@ -307,7 +314,7 @@ defmodule QuizTournament do
         details: details, submissions: map_size(round.answers)}
       updated = %{state | teams: teams, current: nil,
         rounds: [summary | state.rounds], next_round: state.next_round + 1}
-      {:reply, {:ok, summary}, event(updated, :round_closed, round.number)}
+      {:reply, {:ok, summary}, event(updated, :round_closed)}
     end
   end
 

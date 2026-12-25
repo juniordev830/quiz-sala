@@ -37,7 +37,7 @@ flowchart TD
     demo("Demonstração local<br/>main.exs")
     sala("QuizRoom<br/>placar e respostas")
     roteiro("Testes do torneio<br/>tournament_test.exs")
-    torneio("QuizTournament<br/>rodadas e apuração")
+    torneio("QuizTournament<br/>rodadas, apuração e diagnóstico limitado")
     memoria("Estado em memória<br/>GenServer")
     consulta("Totais sem nomes e CSV protegido<br/>tournament.exs")
     demo -->|"simula respostas"| sala
@@ -185,6 +185,12 @@ Para pausar ou retomar a rodada que você conferiu, use
 `QuizTournament.resume(pid, numero_esperado)`. Ambas recusam um número
 inválido, a ausência de rodada ativa ou uma rodada diferente, sem alterar o
 torneio. As funções antigas sem número continuam disponíveis.
+
+O torneio mantém internamente somente os últimos 1.024 eventos de diagnóstico,
+com sequência crescente e tipo de operação, sem nomes de equipes, IDs de
+perguntas ou escolhas. Essa janela não é um log de auditoria nem altera os
+relatórios de rodadas encerradas. O restante do estado é volátil e deve ser
+protegido de processos não confiáveis.
 
 As pontuações usam o valor da pergunta e bônus de sequência de até 6 pontos
 por resposta correta. Erros zeram a sequência; questões não respondidas não

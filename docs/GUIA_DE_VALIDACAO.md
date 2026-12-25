@@ -53,8 +53,12 @@ Comando: `elixir tools/benchmark.exs`.
 | 625 (25 × 25) | 2,817 | 0,205 | 7,678 |
 | 2.500 (50 × 50) | 15,187 | 1,018 | 31,668 |
 
-Não representa vazão de produção nem carga máxima. A lista interna de eventos
-cresce com as operações e o cálculo da sequência percorre essa lista. Antes
-de expor o jogo em rede, limitar retenção, medir carga concorrente e integrar
-autenticação e recuperação. A versão local não garante sigilo frente a outro
-processo com acesso ao mesmo runtime.
+Não representa vazão de produção nem carga máxima. Os números acima são
+referência anterior à limitação dos eventos. O diagnóstico interno agora mantém
+uma fila de até 1.024 eventos contendo apenas tipo e sequência, com inserção e
+remoção de custo amortizado constante. A regressão registra e remove uma equipe
+fictícia 600 vezes, verifica a janela e a ausência de identidade, e confirma
+que outra rodada pode ser apurada normalmente. O histórico de rodadas encerradas
+e os resultados não são alterados. Antes de expor o jogo em rede, medir carga
+concorrente e integrar autenticação e recuperação. A versão local não garante
+sigilo frente a outro processo com acesso ao mesmo runtime.
