@@ -127,16 +127,20 @@ defmodule QuizTournament do
 
   defp valid_category?(category) do
     is_binary(category) and String.valid?(category) and String.trim(category) != "" and
-      String.length(category) <= @max_category_name
+      String.length(category) <= @max_category_name and
+      not Regex.match?(~r/\p{Cc}/u, String.trim(category))
   end
 
   defp validate_max_teams(opts) when is_list(opts) do
-    value = Keyword.get(opts, :max_teams, 100)
-
-    if is_integer(value) and value in 1..500 do
-      {:ok, value}
+    if Keyword.keyword?(opts) do
+      value = Keyword.get(opts, :max_teams, 100)
+      if is_integer(value) and value in 1..500 do
+        {:ok, value}
+      else
+        {:error, :invalid_team_limit}
+      end
     else
-      {:error, :invalid_team_limit}
+      {:error, :invalid_options}
     end
   end
 
@@ -154,7 +158,7 @@ defmodule QuizTournament do
     cond do
       normalized == "" -> {:error, :invalid_team}
       String.length(normalized) > @max_team_name -> {:error, :invalid_team}
-      not String.valid?(normalized) -> {:error, :invalid_team}
+      Regex.match?(~r/\p{Cc}/u, normalized) -> {:error, :invalid_team}
       true -> {:ok, normalized}
     end
   end
@@ -516,8 +520,8 @@ defmodule QuizTournament do
   defp escape_csv(nil), do: ""
   defp escape_csv(value) do
     text = to_string(value)
-    # Spreadsheet formula injection is blocked even for quoted CSV fields.
-    safe = if String.starts_with?(String.trim_leading(text), ["=", "+", "-", "@"]),
+    # Mitigate formula interpretation after whitespace/BOM and fullwidth markers.
+    safe = if Regex.match?(~r/\A[\s\x{FEFF}]*[=+@\-＝＋＠－]/u, text),
       do: "'" <> text, else: text
     if String.contains?(safe, [",", "\"", "\r", "\n"]) do
       "\"" <> String.replace(safe, "\"", "\"\"") <> "\""
