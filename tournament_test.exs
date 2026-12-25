@@ -19,6 +19,31 @@ defmodule QuizTournamentTest do
     pid
   end
 
+  test "internal diagnostic event retention is bounded and has no team identity" do
+    pid = room()
+    name = "Synthetic retired team"
+    for _ <- 1..600 do
+      assert {:ok, ^name} = QuizTournament.register(pid, name)
+      assert :ok = QuizTournament.unregister(pid, name)
+    end
+    state = :sys.get_state(pid)
+    events = if is_list(state.events), do: Enum.reverse(state.events), else: :queue.to_list(state.events)
+    assert length(events) == 1024
+    assert Enum.map(events, & &1.sequence) == Enum.to_list(177..1200)
+    assert Enum.all?(events, &(Map.keys(&1) |> Enum.sort() == [:kind, :sequence]))
+    refute inspect(events) =~ name
+    assert QuizTournament.status(pid).teams == 0
+    assert QuizTournament.history(pid) == []
+    register(pid, ["A"])
+    play(pid, [1])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "A", 1, 2)
+    assert {:ok, %{submissions: 1}} = QuizTournament.close_round(pid)
+    assert [%{points: 10}] = QuizTournament.leaderboard(pid)
+    final = :sys.get_state(pid)
+    assert :queue.len(final.events) == 1024
+    assert {:value, %{sequence: 1204, kind: :round_closed}} = :queue.peek_r(final.events)
+  end
+
   test "reports one completed round while keeping active answers private" do
     pid = room() |> register(["Azul"]) |> play([1])
     assert {:ok, :recorded} = QuizTournament.submit(pid, "Azul", 1, 2)

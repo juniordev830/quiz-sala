@@ -2,6 +2,8 @@
 
 ## 0.1.0
 
+- Limita o diagnóstico interno do torneio a 1.024 eventos sem identidades,
+  mantendo a sequência crescente e os relatórios de rodadas intactos.
 - Recusa controles de terminal internos em equipes e categorias, preservando espaços externos válidos e Unicode comum.
 - Recusa listas de opções que não sejam listas de palavras-chave Elixir.
 - Neutraliza marcadores adicionais de fórmulas CSV após BOM e espaços.
