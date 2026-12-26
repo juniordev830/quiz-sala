@@ -62,3 +62,5 @@ que outra rodada pode ser apurada normalmente. O histórico de rodadas encerrada
 e os resultados não são alterados. Antes de expor o jogo em rede, medir carga
 concorrente e integrar autenticação e recuperação. A versão local não garante
 sigilo frente a outro processo com acesso ao mesmo runtime.
+
+A suíte do torneio verifica que uma seleção malformada de perguntas (inclusive listas impróprias de Elixir) retorna erro sem derrubar o GenServer nem perder registros ou rodadas anteriores.
