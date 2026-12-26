@@ -40,6 +40,10 @@ defmodule QuizTournament do
 
   @doc "Closes a round only if its number still matches the caller's observation."
   def close_round(pid, expected_round), do: GenServer.call(pid, {:close_round, expected_round})
+  @doc "Closes the expected round only after every team answers every selected question."
+  def close_complete_round(pid, expected_round),
+    do: GenServer.call(pid, {:close_complete_round, expected_round})
+
   def leaderboard(pid), do: GenServer.call(pid, :leaderboard)
   def status(pid), do: GenServer.call(pid, :status)
 
@@ -296,7 +300,7 @@ defmodule QuizTournament do
   end
 
   def handle_call({action, expected_round}, from, state)
-      when action in [:pause, :resume, :close_round] do
+      when action in [:pause, :resume, :close_round, :close_complete_round] do
     cond do
       not is_integer(expected_round) or expected_round < 1 ->
         {:reply, {:error, :invalid_round_number}, state}
@@ -306,6 +310,17 @@ defmodule QuizTournament do
 
       state.current.number != expected_round ->
         {:reply, {:error, :round_mismatch}, state}
+
+      action == :close_complete_round ->
+        # The answer map contains only one valid submission per registered
+        # team/question pair. Compare counts in the same serialized callback
+        # that closes the round, never from a separate progress query.
+        expected_answers = map_size(state.teams) * length(state.current.ids)
+        if map_size(state.current.answers) == expected_answers do
+          handle_call(:close_round, from, state)
+        else
+          {:reply, {:error, :round_incomplete}, state}
+        end
 
       true ->
         handle_call(action, from, state)

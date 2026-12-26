@@ -26,7 +26,7 @@ Se algo não puder ser executado, registrar como pendente, sem afirmar sucesso. 
 
 ## Casos para revisão
 
-Conferir resposta duplicada, pontuação de equipe inexistente, pergunta malformada, reinício de sala e mensagens simultâneas ao processo.
+Conferir resposta duplicada, pontuação de equipe inexistente, pergunta malformada, reinício de sala e mensagens simultâneas ao processo. Verificar fechamento completo com respostas faltantes, rodada divergente e número inválido, inclusive em pausa; conferir que dois pedidos concorrentes não apuram a mesma rodada duas vezes e que o fechamento parcial explícito permanece disponível.
 
 ## Próxima evolução
 

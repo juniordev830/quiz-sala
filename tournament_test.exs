@@ -19,6 +19,47 @@ defmodule QuizTournamentTest do
     pid
   end
 
+  test "conditional completion preserves a partial round including while paused" do
+    pid = room() |> register(["Azul", "Verde"]) |> play([1, 2])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Azul", 1, 2)
+    assert :ok = QuizTournament.pause(pid)
+    before = :sys.get_state(pid)
+    assert {:error, :round_incomplete} = QuizTournament.close_complete_round(pid, 1)
+    assert {:error, :round_mismatch} = QuizTournament.close_complete_round(pid, 2)
+    for invalid <- [0, "1", -1, nil] do
+      assert {:error, :invalid_round_number} = QuizTournament.close_complete_round(pid, invalid)
+    end
+    assert :sys.get_state(pid) == before
+    assert QuizTournament.history(pid) == []
+    assert QuizTournament.round_totals(pid) ==
+             {:ok, %{number: 1, paused: true, question_count: 2, team_count: 2, submitted: 1, remaining: 3}}
+    assert :ok = QuizTournament.resume(pid)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Azul", 2, 4)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Verde", 1, 2)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Verde", 2, 1)
+    assert :ok = QuizTournament.pause(pid)
+    assert {:ok, %{number: 1, submissions: 4}} = QuizTournament.close_complete_round(pid, 1)
+    assert {:error, :no_active_round} = QuizTournament.close_complete_round(pid, 1)
+    assert {:ok, 2} = QuizTournament.start_round(pid, [3])
+    assert {:error, :round_mismatch} = QuizTournament.close_complete_round(pid, 1)
+    assert {:error, :round_incomplete} = QuizTournament.close_complete_round(pid, 2)
+    # The original explicit close still permits intentional blank answers.
+    assert {:ok, %{number: 2, submissions: 0}} = QuizTournament.close_round(pid, 2)
+  end
+
+  test "simultaneous completion requests close a fully answered round only once" do
+    pid = room() |> register(["Azul"]) |> play([1])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Azul", 1, 2)
+    results =
+      1..8
+      |> Task.async_stream(fn _ -> QuizTournament.close_complete_round(pid, 1) end)
+      |> Enum.map(fn {:ok, result} -> result end)
+    assert Enum.count(results, &match?({:ok, %{number: 1, submissions: 1}}, &1)) == 1
+    assert Enum.count(results, &(&1 == {:error, :no_active_round})) == 7
+    assert [%{number: 1}] = QuizTournament.history(pid)
+    assert [%{points: 10}] = QuizTournament.leaderboard(pid)
+  end
+
   test "internal diagnostic event retention is bounded and has no team identity" do
     pid = room()
     name = "Synthetic retired team"
