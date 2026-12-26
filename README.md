@@ -37,7 +37,7 @@ flowchart TD
     demo("Demonstração local<br/>main.exs")
     sala("QuizRoom<br/>placar e respostas")
     roteiro("Testes do torneio<br/>tournament_test.exs")
-    torneio("QuizTournament<br/>rodadas e diagnóstico limitado")
+    torneio("QuizTournament<br/>validação de rodadas e diagnóstico limitado")
     fechamento("Apuração atômica<br/>completude opcional")
     memoria("Estado em memória<br/>GenServer")
     consulta("Totais sem nomes e CSV protegido<br/>tournament.exs")
@@ -108,7 +108,7 @@ O módulo `tournament.exs` complementa o GenServer original sem alterar sua API.
 Ele permite cadastrar até 500 perguntas, configurar até 500 equipes, iniciar rodadas
 com perguntas não repetidas, receber respostas concorrentes, pausar/retomar a
 rodada, fechar e apurar os resultados (inclusive exigindo todas as respostas). O placar só é atualizado ao fechar a rodada,
-evitando divulgar respostas corretas durante a competição.
+evitando divulgar respostas corretas durante a competição. A seleção de perguntas exige uma lista própria (terminada em `[]`) não vazia de IDs inteiros. Se a sala estiver pronta para iniciar uma rodada, entradas malformadas, inclusive listas impróprias como `[1 | 2]`, retornam `{:error, :invalid_round}` sem encerrar a sala ou alterar o estado.
 
 ```sh
 elixir -r tournament.exs -e '

@@ -192,6 +192,10 @@ defmodule QuizTournament do
       best_streak: 0, rounds: 0, by_category: %{}}
   end
 
+  defp integer_id_list?([]), do: true
+  defp integer_id_list?([id | rest]) when is_integer(id), do: integer_id_list?(rest)
+  defp integer_id_list?(_), do: false
+
   @impl true
   def handle_call({:register, raw}, _from, state) do
     with {:ok, name} <- normalize_team(raw) do
@@ -241,8 +245,7 @@ defmodule QuizTournament do
     cond do
       state.current != nil -> {:reply, {:error, :round_already_open}, state}
       map_size(state.teams) == 0 -> {:reply, {:error, :no_teams}, state}
-      not is_list(ids) or ids == [] -> {:reply, {:error, :invalid_round}, state}
-      not Enum.all?(ids, &is_integer/1) -> {:reply, {:error, :invalid_round}, state}
+      ids == [] or not integer_id_list?(ids) -> {:reply, {:error, :invalid_round}, state}
       length(ids) != length(Enum.uniq(ids)) -> {:reply, {:error, :duplicate_round_question}, state}
       Enum.any?(ids, &(not Map.has_key?(state.bank, &1))) ->
         {:reply, {:error, :unknown_question}, state}

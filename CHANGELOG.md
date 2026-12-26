@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- Corrige a validação de listas impróprias de IDs ao iniciar rodadas, preservando o processo e o estado anterior.
+
 - Adiciona fechamento condicional atômico quando todas as respostas da
   rodada conferida chegaram, sem alterar a opção de encerramento parcial.
 

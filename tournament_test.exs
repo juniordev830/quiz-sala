@@ -19,6 +19,22 @@ defmodule QuizTournamentTest do
     pid
   end
 
+  test "malformed round lists do not terminate the room or discard its registrations" do
+    pid = room() |> register(["Azul", "Verde"])
+    before = :sys.get_state(pid)
+    for invalid <- [[1 | 2], [1, 2 | :invalid], [1, "2"], [], :invalid] do
+      assert {:error, :invalid_round} = QuizTournament.start_round(pid, invalid)
+      assert Process.alive?(pid)
+      assert :sys.get_state(pid) == before
+    end
+    assert {:ok, 1} = QuizTournament.start_round(pid, [2, 1])
+    assert {:ok, %{number: 1, submissions: 0}} = QuizTournament.close_round(pid, 1)
+    after_close = :sys.get_state(pid)
+    assert {:error, :invalid_round} = QuizTournament.start_round(pid, [3 | :invalid])
+    assert :sys.get_state(pid) == after_close
+    assert {:ok, 2} = QuizTournament.start_round(pid, [3])
+  end
+
   test "conditional completion preserves a partial round including while paused" do
     pid = room() |> register(["Azul", "Verde"]) |> play([1, 2])
     assert {:ok, :recorded} = QuizTournament.submit(pid, "Azul", 1, 2)
