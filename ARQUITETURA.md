@@ -49,4 +49,7 @@ Não há serviços externos conectados nem dados reais neste pacote. Exemplos de
 
 ## Estado de validação
 
-Os módulos em Elixir já são executáveis localmente. As suítes ExUnit da sala e do torneio validam a API, incluindo concorrência e relatórios. Phoenix Channels e armazenamento durável são propostas, não implementações atuais.
+Os módulos em Elixir já são executáveis localmente. As suítes ExUnit da sala e do torneio validam a API, incluindo concorrência e relatórios. A conferência do número da rodada e da quantidade de respostas é feita
+no GenServer, no mesmo callback que apura a rodada, quando o organizador
+exige completude; a API anterior preserva encerramentos parciais intencionais.
+Phoenix Channels e armazenamento durável são propostas, não implementações atuais.

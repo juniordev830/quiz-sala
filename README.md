@@ -37,18 +37,21 @@ flowchart TD
     demo("Demonstração local<br/>main.exs")
     sala("QuizRoom<br/>placar e respostas")
     roteiro("Testes do torneio<br/>tournament_test.exs")
-    torneio("QuizTournament<br/>rodadas, apuração e diagnóstico limitado")
+    torneio("QuizTournament<br/>rodadas e diagnóstico limitado")
+    fechamento("Apuração atômica<br/>completude opcional")
     memoria("Estado em memória<br/>GenServer")
     consulta("Totais sem nomes e CSV protegido<br/>tournament.exs")
     demo -->|"simula respostas"| sala
     roteiro -->|"testa rodadas"| torneio
     sala -->|"mantém placar"| memoria
     torneio -->|"mantém estado"| memoria
+    torneio -->|"confere rodada e respostas"| fechamento
+    fechamento -->|"atualiza placar e histórico"| memoria
     torneio -->|"resume ou exporta"| consulta
   end
   style painel fill:#e4e8fb,stroke:#9b8cba,color:#232642
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440,stroke-width:1.4px
-  class demo,sala,roteiro,torneio,memoria,consulta card
+  class demo,sala,roteiro,torneio,fechamento,memoria,consulta card
   linkStyle default stroke:#51466e,stroke-width:2px
 ```
 
@@ -104,7 +107,7 @@ A implementação continua local, em memória e sem comunicação em rede.
 O módulo `tournament.exs` complementa o GenServer original sem alterar sua API.
 Ele permite cadastrar até 500 perguntas, configurar até 500 equipes, iniciar rodadas
 com perguntas não repetidas, receber respostas concorrentes, pausar/retomar a
-rodada, fechar e apurar os resultados. O placar só é atualizado ao fechar a rodada,
+rodada, fechar e apurar os resultados (inclusive exigindo todas as respostas). O placar só é atualizado ao fechar a rodada,
 evitando divulgar respostas corretas durante a competição.
 
 ```sh
@@ -179,6 +182,18 @@ Para fechar a rodada que você conferiu, passe seu número:
 depois que outra rodada começou, retorna `{:error, :round_mismatch}` sem
 fechar nem apurar a rodada atual. A função antiga sem o número permanece
 disponível. Veja os [critérios](docs/SPEC-FECHAMENTO-CONDICIONAL.md).
+
+Para evitar apurar uma rodada antes de todas as equipes responderem todas as
+perguntas, use `QuizTournament.close_complete_round(pid, numero_esperado)`.
+A conferência da rodada e do total de respostas acontece na mesma chamada
+serializada que fecha a rodada. Se ainda faltarem respostas, retorna
+`{:error, :round_incomplete}`, sem alterar o estado, placar ou histórico;
+consulte `round_totals(pid)` para obter as quantidades sem nomes ou escolhas.
+Todos os envios válidos contam, inclusive respostas incorretas. Uma rodada
+pausada e completa também pode ser apurada. Os erros de número, rodada
+inexistente e divergente são os mesmos do fechamento conferido.
+Use `close_round(pid, numero_esperado)` quando decidir encerrar
+intencionalmente com respostas em branco.
 
 Para pausar ou retomar a rodada que você conferiu, use
 `QuizTournament.pause(pid, numero_esperado)` ou
