@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- Consulta de totais por pergunta de rodada apurada, separando acertos, erros e respostas faltantes sem retornar escolhas, nomes ou pontos.
+
 - Corrige a validação de listas impróprias de IDs ao iniciar rodadas, preservando o processo e o estado anterior.
 
 - Adiciona fechamento condicional atômico quando todas as respostas da
