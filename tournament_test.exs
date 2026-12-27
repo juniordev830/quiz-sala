@@ -806,4 +806,31 @@ defmodule QuizTournamentTest do
       submitted: 0, correct: 0, wrong: 0, remaining: 2}}
   end
 
+  test "closed question totals distinguish missed responses without exposing identities" do
+    pid = room() |> register(["Equipe fictícia A", "Equipe fictícia B", "Equipe fictícia C"])
+    totals = fn number -> apply(QuizTournament, :closed_round_question_totals, [pid, number]) end
+    assert totals.(1) == {:error, :unknown_round}
+    assert totals.("1") == {:error, :invalid_round}
+    assert {:ok, 1} = QuizTournament.start_round(pid, [2, 1, 3])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe fictícia A", 1, 2)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe fictícia B", 1, 3)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe fictícia C", 2, 1)
+    assert :ok = QuizTournament.pause(pid)
+    assert totals.(1) == {:error, :round_not_closed}
+    assert {:ok, _} = QuizTournament.close_round(pid, 1)
+    expected = {:ok, %{number: 1, team_count: 3, questions: [
+      %{id: 2, submitted: 1, correct: 1, wrong: 0, remaining: 2},
+      %{id: 1, submitted: 2, correct: 1, wrong: 1, remaining: 1},
+      %{id: 3, submitted: 0, correct: 0, wrong: 0, remaining: 3}
+    ]}}
+    assert totals.(1) == expected
+    assert {:ok, 2} = QuizTournament.start_round(pid, [4])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe fictícia A", 4, 3)
+    before = :sys.get_state(pid)
+    assert totals.(1) == expected
+    assert totals.(2) == {:error, :round_not_closed}
+    assert totals.(3) == {:error, :unknown_round}
+    assert :sys.get_state(pid) == before
+  end
+
 end

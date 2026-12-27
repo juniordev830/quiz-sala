@@ -40,7 +40,7 @@ flowchart TD
     torneio("QuizTournament<br/>validação de rodadas e diagnóstico limitado")
     fechamento("Apuração atômica<br/>completude opcional")
     memoria("Estado em memória<br/>GenServer")
-    consulta("Totais sem nomes e CSV protegido<br/>tournament.exs")
+    consulta("Totais por rodada/pergunta e CSV protegido<br/>tournament.exs")
     demo -->|"simula respostas"| sala
     roteiro -->|"testa rodadas"| torneio
     sala -->|"mantém placar"| memoria
@@ -176,6 +176,15 @@ aberta/pausada retorna `{:error, :round_not_closed}`, uma inexistente
 `{:error, :unknown_round}` e número inválido `{:error, :invalid_round}`.
 A consulta não altera a competição; totais de grupos pequenos ainda podem
 permitir inferências, portanto não garantem anonimato.
+
+Para revisar quais perguntas de uma rodada já apurada concentraram erros ou
+ficaram sem resposta, use `QuizTournament.closed_round_question_totals(pid, numero)`.
+O mapa contém `number`, `team_count` e `questions`, na ordem da rodada; cada
+linha tem `id`, `submitted`, `correct`, `wrong` e `remaining`. Não retorna
+nomes, escolhas, gabaritos nem pontos individuais. As perguntas não respondidas
+não contam como erros. Os erros de número inválido, rodada aberta/pausada ou
+inexistente são os mesmos de `closed_round_totals/2`. O relatório não altera
+o estado; grupos pequenos ainda permitem inferências e não garantem anonimato.
 
 Para fechar a rodada que você conferiu, passe seu número:
 `QuizTournament.close_round(pid, numero_esperado)`. Se o pedido chegar

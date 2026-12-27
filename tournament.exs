@@ -63,6 +63,10 @@ defmodule QuizTournament do
   @doc "Returns aggregate counts for one closed round, without identities, choices or points."
   def closed_round_totals(pid, number), do: GenServer.call(pid, {:closed_round_totals, number})
 
+  @doc "Returns response and correctness counts per question of one closed round."
+  def closed_round_question_totals(pid, number),
+    do: GenServer.call(pid, {:closed_round_question_totals, number})
+
   def category_stats(pid), do: GenServer.call(pid, :category_stats)
   def team_report(pid, name), do: GenServer.call(pid, {:team_report, name})
   def export_csv(pid), do: GenServer.call(pid, :export_csv)
@@ -446,6 +450,33 @@ defmodule QuizTournament do
           team_count: team_count, submitted: round.submissions, correct: correct,
           wrong: round.submissions - correct,
           remaining: question_count * team_count - round.submissions}}
+      end
+    {:reply, result, state}
+  end
+
+  def handle_call({:closed_round_question_totals, number}, _from, state) do
+    result =
+      with {:ok, round} <- find_closed_round(state, number) do
+        team_count = map_size(state.teams)
+        by_question =
+          Enum.reduce(round.details, %{}, fn row, counts ->
+            if is_nil(row.choice) do
+              counts
+            else
+              correct = if row.correct, do: 1, else: 0
+              Map.update(counts, row.question, {1, correct}, fn {submitted, previous_correct} ->
+                {submitted + 1, previous_correct + correct}
+              end)
+            end
+          end)
+
+        questions = Enum.map(round.questions, fn id ->
+          {submitted, correct} = Map.get(by_question, id, {0, 0})
+          %{id: id, submitted: submitted, correct: correct, wrong: submitted - correct,
+            remaining: team_count - submitted}
+        end)
+
+        {:ok, %{number: round.number, team_count: team_count, questions: questions}}
       end
     {:reply, result, state}
   end
