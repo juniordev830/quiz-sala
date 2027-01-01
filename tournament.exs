@@ -56,6 +56,9 @@ defmodule QuizTournament do
   @doc "Returns submitted and remaining answer counts per active question, without team names or choices."
   def round_question_totals(pid), do: GenServer.call(pid, :round_question_totals)
 
+  @doc "Returns aggregate counts of closed rounds, excluding the active round."
+  def tournament_totals(pid), do: GenServer.call(pid, :tournament_totals)
+
   def history(pid), do: GenServer.call(pid, :history)
   @doc "Returns one completed round without exposing answers from the current round."
   def round_report(pid, number), do: GenServer.call(pid, {:round_report, number})
@@ -69,12 +72,18 @@ defmodule QuizTournament do
 
   def category_stats(pid), do: GenServer.call(pid, :category_stats)
   def team_report(pid, name), do: GenServer.call(pid, {:team_report, name})
+  @doc "Exports per-question totals for all closed rounds, without team names, choices or points."
+  def export_question_totals_csv(pid), do: GenServer.call(pid, :export_question_totals_csv)
+
   def export_csv(pid), do: GenServer.call(pid, :export_csv)
   def export_answers_csv(pid), do: GenServer.call(pid, :export_answers_csv)
 
   @doc "Exports the answer report for a single closed round."
   def export_answers_csv(pid, round_number),
     do: GenServer.call(pid, {:export_answers_csv, round_number})
+  @doc "Count question bank coverage by category without returning question IDs."
+  def question_bank_coverage(pid), do: GenServer.call(pid, :question_bank_coverage)
+
   def question_ids(pid), do: GenServer.call(pid, :question_ids)
 
   @doc "Lists, in ascending order, IDs not selected for any current or past round."
@@ -142,7 +151,7 @@ defmodule QuizTournament do
       normalized = String.trim(category)
       normalized != "" and byte_size(normalized) <= @max_category_bytes and
         String.length(normalized) <= @max_category_name and
-        not Regex.match?(~r/\p{Cc}/u, normalized)
+        not Regex.match?(~r/[\p{Cc}\p{Zl}\p{Zp}]/u, normalized)
     else
       false
     end
@@ -176,7 +185,7 @@ defmodule QuizTournament do
       normalized == "" -> {:error, :invalid_team}
       byte_size(normalized) > @max_team_bytes -> {:error, :invalid_team}
       String.length(normalized) > @max_team_name -> {:error, :invalid_team}
-      Regex.match?(~r/\p{Cc}/u, normalized) -> {:error, :invalid_team}
+      Regex.match?(~r/[\p{Cc}\p{Zl}\p{Zp}]/u, normalized) -> {:error, :invalid_team}
       true -> {:ok, :binary.copy(normalized)}
     end
   end
@@ -432,6 +441,20 @@ defmodule QuizTournament do
     {:reply, {:ok, totals}, state}
   end
 
+  def handle_call(:tournament_totals, _from, state) do
+    team_count = map_size(state.teams)
+    counts = Enum.reduce(state.rounds, %{rounds: 0, questions: 0, submitted: 0, correct: 0},
+      fn round, acc ->
+        %{rounds: acc.rounds + 1, questions: acc.questions + length(round.questions),
+          submitted: acc.submitted + round.submissions,
+          correct: acc.correct + Enum.count(round.details, & &1.correct)}
+      end)
+    possible = counts.questions * team_count
+    totals = Map.merge(counts, %{possible: possible,
+      wrong: counts.submitted - counts.correct, remaining: possible - counts.submitted})
+    {:reply, totals, state}
+  end
+
   def handle_call(:history, _from, state) do
     {:reply, Enum.reverse(state.rounds), state}
   end
@@ -458,27 +481,33 @@ defmodule QuizTournament do
     result =
       with {:ok, round} <- find_closed_round(state, number) do
         team_count = map_size(state.teams)
-        by_question =
-          Enum.reduce(round.details, %{}, fn row, counts ->
-            if is_nil(row.choice) do
-              counts
-            else
-              correct = if row.correct, do: 1, else: 0
-              Map.update(counts, row.question, {1, correct}, fn {submitted, previous_correct} ->
-                {submitted + 1, previous_correct + correct}
-              end)
-            end
-          end)
-
-        questions = Enum.map(round.questions, fn id ->
-          {submitted, correct} = Map.get(by_question, id, {0, 0})
-          %{id: id, submitted: submitted, correct: correct, wrong: submitted - correct,
-            remaining: team_count - submitted}
-        end)
+        questions = closed_question_totals(round, team_count)
 
         {:ok, %{number: round.number, team_count: team_count, questions: questions}}
       end
     {:reply, result, state}
+  end
+
+  def handle_call(:question_bank_coverage, _from, state) do
+    active_ids = if state.current, do: MapSet.new(state.current.ids), else: MapSet.new()
+
+    coverage =
+      Enum.reduce(state.bank, %{}, fn {id, question}, groups ->
+        status = cond do
+          MapSet.member?(active_ids, id) -> :active
+          MapSet.member?(state.used_questions, id) -> :closed
+          true -> :available
+        end
+
+        empty = %{category: question.category, total: 0, available: 0, active: 0, closed: 0}
+        row = Map.get(groups, question.category, empty)
+        updated = row |> Map.update!(:total, &(&1 + 1)) |> Map.update!(status, &(&1 + 1))
+        Map.put(groups, question.category, updated)
+      end)
+      |> Map.values()
+      |> Enum.sort_by(& &1.category)
+
+    {:reply, coverage, state}
   end
 
   def handle_call(:question_ids, _from, state) do
@@ -531,6 +560,21 @@ defmodule QuizTournament do
       "best_streak", "rounds"], rows), state}
   end
 
+  def handle_call(:export_question_totals_csv, _from, state) do
+    team_count = map_size(state.teams)
+    rows =
+      state.rounds
+      |> Enum.reverse()
+      |> Enum.flat_map(fn round ->
+        Enum.map(closed_question_totals(round, team_count), fn question ->
+          [round.number, question.id, question.submitted, question.correct,
+           question.wrong, question.remaining]
+        end)
+      end)
+
+    {:reply, csv(["round", "question", "submitted", "correct", "wrong", "remaining"], rows), state}
+  end
+
   def handle_call(:export_answers_csv, _from, state) do
     {:reply, answers_csv(Enum.reverse(state.rounds)), state}
   end
@@ -545,6 +589,26 @@ defmodule QuizTournament do
       nil -> {:reply, {:error, :round_not_closed}, state}
       round -> {:reply, {:ok, answers_csv([round])}, state}
     end
+  end
+
+  defp closed_question_totals(round, team_count) do
+    by_question =
+      Enum.reduce(round.details, %{}, fn row, counts ->
+        if is_nil(row.choice) do
+          counts
+        else
+          correct = if row.correct, do: 1, else: 0
+          Map.update(counts, row.question, {1, correct}, fn {submitted, previous_correct} ->
+            {submitted + 1, previous_correct + correct}
+          end)
+        end
+      end)
+
+    Enum.map(round.questions, fn id ->
+      {submitted, correct} = Map.get(by_question, id, {0, 0})
+      %{id: id, submitted: submitted, correct: correct, wrong: submitted - correct,
+        remaining: team_count - submitted}
+    end)
   end
 
   defp find_closed_round(state, number) do

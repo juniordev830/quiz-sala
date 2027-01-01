@@ -64,3 +64,11 @@ concorrente e integrar autenticação e recuperação. A versão local não gara
 sigilo frente a outro processo com acesso ao mesmo runtime.
 
 A suíte do torneio verifica que uma seleção malformada de perguntas (inclusive listas impróprias de Elixir) retorna erro sem derrubar o GenServer nem perder registros ou rodadas anteriores.
+
+## Empacotamento independente
+
+Execute `python3 tools/verify_source.py --package-only` para testar falha
+de escrita, limites exato/acima, alteração durante montagem, destino
+existente e links simbólicos, tanto na origem quanto no pacote extraído.
+Confere também três reconstruções idênticas. A opção não valida o runtime Elixir;
+a execução completa sem essa opção continua obrigatória no CI.
