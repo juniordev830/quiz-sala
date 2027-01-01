@@ -19,6 +19,51 @@ defmodule QuizTournamentTest do
     pid
   end
 
+  test "question bank coverage separates available, active and closed questions by category" do
+    pid = room(%{1 => %{correct: 2, category: "Ciência"},
+                 2 => %{correct: 1, category: "Arte"},
+                 3 => %{correct: 4, category: "Ciência"}})
+    assert :ok = QuizTournament.add_question(pid, 4, %{correct: 3, category: "  Arte  "})
+    assert QuizTournament.question_bank_coverage(pid) == [
+      %{category: "Arte", total: 2, available: 2, active: 0, closed: 0},
+      %{category: "Ciência", total: 2, available: 2, active: 0, closed: 0}]
+    register(pid, ["Equipe fictícia"]) |> play([1, 2])
+    assert :ok = QuizTournament.pause(pid)
+    before = :sys.get_state(pid)
+    assert QuizTournament.question_bank_coverage(pid) == [
+      %{category: "Arte", total: 2, available: 1, active: 1, closed: 0},
+      %{category: "Ciência", total: 2, available: 1, active: 1, closed: 0}]
+    assert :sys.get_state(pid) == before
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    play(pid, [3, 4])
+    assert QuizTournament.question_bank_coverage(pid) == [
+      %{category: "Arte", total: 2, available: 0, active: 1, closed: 1},
+      %{category: "Ciência", total: 2, available: 0, active: 1, closed: 1}]
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    assert QuizTournament.question_bank_coverage(pid) == [
+      %{category: "Arte", total: 2, available: 0, active: 0, closed: 2},
+      %{category: "Ciência", total: 2, available: 0, active: 0, closed: 2}]
+  end
+
+  test "tournament aggregate counts closed rounds only without identities or mutation" do
+    pid = room() |> register(["A", "B"])
+    assert QuizTournament.tournament_totals(pid) ==
+      %{rounds: 0, questions: 0, possible: 0, submitted: 0, correct: 0, wrong: 0, remaining: 0}
+    play(pid, [1])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "A", 1, 2)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "B", 1, 1)
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    play(pid, [2, 3])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "A", 2, 1)
+    assert QuizTournament.tournament_totals(pid) ==
+      %{rounds: 1, questions: 1, possible: 2, submitted: 2, correct: 1, wrong: 1, remaining: 0}
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    before = :sys.get_state(pid)
+    assert QuizTournament.tournament_totals(pid) ==
+      %{rounds: 2, questions: 3, possible: 6, submitted: 3, correct: 2, wrong: 1, remaining: 3}
+    assert :sys.get_state(pid) == before
+  end
+
   test "malformed round lists do not terminate the room or discard its registrations" do
     pid = room() |> register(["Azul", "Verde"])
     before = :sys.get_state(pid)
@@ -613,6 +658,23 @@ defmodule QuizTournamentTest do
     assert {:ok, "Azul 🚲"} = QuizTournament.register(pid, "Azul 🚲")
   end
 
+  test "Unicode separators inside labels are rejected without changing tournament state" do
+    pid = room()
+    before = :sys.get_state(pid)
+    for separator <- ["\u2028", "\u2029"] do
+      label = "A" <> separator <> "B"
+      assert {:error, :invalid_team} = QuizTournament.register(pid, label)
+      assert {:error, :invalid_team} = QuizTournament.team_report(pid, label)
+      assert {:error, :invalid_category} =
+        QuizTournament.add_question(pid, 5, %{correct: 1, category: label})
+      assert {:error, :invalid_category} = QuizTournament.remaining_question_ids(pid, label)
+      assert :sys.get_state(pid) == before
+    end
+    assert {:ok, "Azul 🚲"} = QuizTournament.register(pid, "\u2028Azul 🚲\u2029")
+    assert :ok = QuizTournament.add_question(pid, 5, %{correct: 1, category: "\u2028Fictício\u2029"})
+    assert {:ok, [5]} = QuizTournament.remaining_question_ids(pid, "Fictício")
+  end
+
   describe "CSV exports" do
     test "exports a stable header even without registered teams" do
       pid = room()
@@ -831,6 +893,29 @@ defmodule QuizTournamentTest do
     assert totals.(2) == {:error, :round_not_closed}
     assert totals.(3) == {:error, :unknown_round}
     assert :sys.get_state(pid) == before
+  end
+
+  test "aggregate CSV exports only closed rounds and hides team choices" do
+    pid = room() |> register(["Equipe privada A", "Equipe privada B"])
+    export = fn -> apply(QuizTournament, :export_question_totals_csv, [pid]) end
+    header = "round,question,submitted,correct,wrong,remaining\n"
+    assert export.() == header
+    assert {:ok, 1} = QuizTournament.start_round(pid, [2, 1])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe privada A", 1, 2)
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe privada B", 1, 3)
+    assert export.() == header
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    expected = header <> "1,2,0,0,0,2\n1,1,2,1,1,0\n"
+    assert export.() == expected
+    assert {:ok, 2} = QuizTournament.start_round(pid, [3])
+    assert {:ok, :recorded} = QuizTournament.submit(pid, "Equipe privada A", 3, 4)
+    assert :ok = QuizTournament.pause(pid)
+    state = :sys.get_state(pid)
+    assert export.() == expected
+    assert :sys.get_state(pid) == state
+    assert {:ok, _} = QuizTournament.close_round(pid)
+    assert export.() == expected <> "2,3,1,1,0,1\n"
+    refute String.contains?(export.(), ["Equipe", "choice", "points", "category"])
   end
 
 end

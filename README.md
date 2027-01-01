@@ -35,12 +35,13 @@ flowchart TD
   subgraph painel["QUIZ SALA · DOIS MODOS LOCAIS"]
     direction TB
     demo("Demonstração local<br/>main.exs")
-    sala("QuizRoom<br/>placar e respostas")
+    sala("QuizRoom<br/>rótulos de linha única e respostas")
     roteiro("Testes do torneio<br/>tournament_test.exs")
-    torneio("QuizTournament<br/>validação de rodadas e diagnóstico limitado")
+    torneio("QuizTournament<br/>rótulos de linha única, rodadas e diagnóstico limitado")
     fechamento("Apuração atômica<br/>completude opcional")
     memoria("Estado em memória<br/>GenServer")
-    consulta("Totais por rodada/pergunta e CSV protegido<br/>tournament.exs")
+    consulta("Cobertura do banco por categoria, totais e CSV<br/>tournament.exs")
+    pacote("Fontes permitidas → ZIP temporário validado → publicação exclusiva")
     demo -->|"simula respostas"| sala
     roteiro -->|"testa rodadas"| torneio
     sala -->|"mantém placar"| memoria
@@ -48,10 +49,11 @@ flowchart TD
     torneio -->|"confere rodada e respostas"| fechamento
     fechamento -->|"atualiza placar e histórico"| memoria
     torneio -->|"resume ou exporta"| consulta
+    roteiro -->|"incluído no pacote"| pacote
   end
   style painel fill:#e4e8fb,stroke:#9b8cba,color:#232642
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440,stroke-width:1.4px
-  class demo,sala,roteiro,torneio,fechamento,memoria,consulta card
+  class demo,sala,roteiro,torneio,fechamento,memoria,consulta,pacote card
   linkStyle default stroke:#51466e,stroke-width:2px
 ```
 
@@ -177,6 +179,26 @@ aberta/pausada retorna `{:error, :round_not_closed}`, uma inexistente
 A consulta não altera a competição; totais de grupos pequenos ainda podem
 permitir inferências, portanto não garantem anonimato.
 
+Para planejar as próximas rodadas, consulte
+`QuizTournament.question_bank_coverage(pid)`. A lista ordenada por categoria
+mostra `total`, `available` (ainda não selecionadas), `active` (rodada
+aberta ou pausada) e `closed` (já encerradas). Cada pergunta pertence a
+uma única situação, e os totais reconciliam. A consulta não altera o banco
+nem expõe IDs, alternativas, gabaritos, nomes ou pontuações. A categoria
+é exibida como cadastrada após normalização externa; em grupos pequenos,
+os totais podem permitir inferências. Não representa uma seleção automática
+de perguntas.
+
+Para acompanhar a participação acumulada em todas as rodadas **encerradas**,
+use `QuizTournament.tournament_totals(pid)`. Retorna um mapa com `rounds`,
+`questions`, `possible`, `submitted`, `correct`, `wrong` e `remaining`.
+`possible` é o total de perguntas usadas multiplicado pelas equipes inscritas
+(inscrição bloqueada após a primeira abertura); `remaining` conta lacunas de
+rodadas encerradas, não respostas pendentes da rodada aberta. Antes do primeiro
+encerramento, todos os valores são zero. Não retorna nomes, escolhas, IDs,
+categorias ou pontos; não modifica a competição. Contagens podem permitir
+inferências em grupos pequenos e não constituem anonimização.
+
 Para revisar quais perguntas de uma rodada já apurada concentraram erros ou
 ficaram sem resposta, use `QuizTournament.closed_round_question_totals(pid, numero)`.
 O mapa contém `number`, `team_count` e `questions`, na ordem da rodada; cada
@@ -185,6 +207,15 @@ nomes, escolhas, gabaritos nem pontos individuais. As perguntas não respondidas
 não contam como erros. Os erros de número inválido, rodada aberta/pausada ou
 inexistente são os mesmos de `closed_round_totals/2`. O relatório não altera
 o estado; grupos pequenos ainda permitem inferências e não garantem anonimato.
+
+Para exportar apenas a participação e os acertos por pergunta das rodadas
+encerradas, use `QuizTournament.export_question_totals_csv(pid)`. O CSV
+contém `round,question,submitted,correct,wrong,remaining`, em ordem de
+rodada e na ordem original das perguntas. Rodadas abertas ou pausadas não
+aparecem; antes do primeiro encerramento, retorna somente o cabeçalho.
+Não inclui nomes, escolhas, categorias ou pontos. Em grupos pequenos, os
+totais podem permitir inferências; avalie o público antes de compartilhar.
+
 
 Para fechar a rodada que você conferiu, passe seu número:
 `QuizTournament.close_round(pid, numero_esperado)`. Se o pedido chegar
@@ -242,8 +273,10 @@ validação, limites, concorrência, segurança da exportação CSV, pontuação
 placar, histórico e isolamento entre salas. CSV neutraliza marcadores de fórmulas também após espaços, BOM e variantes
 de largura inteira. Isso reduz o risco, mas não garante o comportamento de
 todos os importadores; dados não confiáveis devem ser importados como texto.
-Nomes e categorias rejeitam controles Unicode C0/C1 internos após a
-normalização. No torneio, nomes de equipe têm até 80 grafemas e 320 bytes
+Nomes e categorias rejeitam controles Unicode C0/C1 e separadores de
+linha (U+2028) ou parágrafo (U+2029) internos após a normalização.
+Isso mantém os rótulos em uma linha; o emoji e outros caracteres visíveis
+continuam aceitos, assim como espaços externos removidos pelo trim. No torneio, nomes de equipe têm até 80 grafemas e 320 bytes
 UTF-8; categorias, até 60 grafemas e 240 bytes, após remover espaços
 externos. Esses limites simultâneos evitam que sequências de marcas
 combinantes ocupem memória sem respeitar o limite aparente de texto.
@@ -276,7 +309,13 @@ elixir tools/benchmark.exs
 O ZIP versionado inclui somente fontes, testes e documentação de uma lista
 explícita; não inclui Erlang/Elixir, dados de participantes ou executáveis.
 O verificador gera duas cópias idênticas, extrai em diretório temporário e
-executa as duas suítes e a demonstração. O CI usa a mesma imagem Elixir
+executa as duas suítes e a demonstração. A montagem limita cada fonte a
+2.000.000 bytes, confere as identidades antes da montagem e publicação e
+valida a lista/CRC do ZIP temporário; só então cria o destino exclusivo, sem
+sobrescrever. Requer Linux/POSIX, checkout estável e confiável e filesystem
+com hardlinks; a conferência não é um snapshot atômico. Para validar apenas
+o pacote sem Elixir, execute `python3 tools/verify_source.py --package-only`.
+Essa opção não executa as suítes Elixir. O CI usa a mesma imagem Elixir
 pinada, sem rede na execução extraída. Reversão: execute o commit anterior
 em outro checkout; nenhum estado persistente é migrado. Consulte o
 [histórico](CHANGELOG.md) e o [benchmark](docs/GUIA_DE_VALIDACAO.md).

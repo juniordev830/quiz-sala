@@ -53,3 +53,7 @@ Os módulos em Elixir já são executáveis localmente. As suítes ExUnit da sal
 no GenServer, no mesmo callback que apura a rodada, quando o organizador
 exige completude; a API anterior preserva encerramentos parciais intencionais.
 Phoenix Channels e armazenamento durável são propostas, não implementações atuais.
+
+O resumo agregado do torneio calcula contagens sobre o histórico de rodadas encerradas dentro de um único callback GenServer. A inscrição fixa após a primeira abertura mantém consistente o denominador de oportunidades. A rodada aberta e os dados individuais não integram esse resultado.
+
+A consulta local `question_bank_coverage/1` percorre o banco em uma chamada serializada do GenServer, usando o conjunto de questões já utilizadas e o conjunto da rodada ativa para distinguir as três situações sem alterar estado. O retorno inclui somente categorias e contagens; não é anonimização.

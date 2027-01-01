@@ -40,7 +40,7 @@ defmodule QuizRoom do
 
     key = {name, question}
     cond do
-      byte_size(name) not in 1..80 or Regex.match?(~r/\p{Cc}/u, name) or not is_integer(choice) or choice not in 1..4 -> {:reply, {:error, :invalid_answer}, state}
+      byte_size(name) not in 1..80 or Regex.match?(~r/[\p{Cc}\p{Zl}\p{Zp}]/u, name) or not is_integer(choice) or choice not in 1..4 -> {:reply, {:error, :invalid_answer}, state}
       not Map.has_key?(state.answers, question) -> {:reply, {:error, :unknown_question}, state}
       MapSet.member?(state.seen, key) -> {:reply, {:error, :already_answered}, state}
       not Map.has_key?(state.scores, name) and map_size(state.scores) >= 100 -> {:reply, {:error, :room_full}, state}
@@ -88,6 +88,14 @@ if System.argv() == ["--self-test"] do
       end
       assert QuizRoom.scoreboard(pid) == %{}
       assert QuizRoom.answer(pid, "Azul 🚲", 1, 2) == {:ok, 10}
+    end
+    test "rejects multiline names with Unicode line and paragraph separators" do
+      {:ok, pid} = QuizRoom.start_link(%{1 => 2})
+      for separator <- ["\u2028", "\u2029"] do
+        assert QuizRoom.answer(pid, "A" <> separator <> "B", 1, 2) == {:error, :invalid_answer}
+      end
+      assert QuizRoom.status(pid).answers_received == 0
+      assert QuizRoom.answer(pid, "\u2028Azul 🚲\u2029", 1, 2) == {:ok, 10}
     end
     test "invalid questions do not consume an answer" do
       {:ok, pid} = QuizRoom.start_link(%{1 => 2})
